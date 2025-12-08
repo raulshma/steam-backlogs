@@ -27,6 +27,14 @@ const nextConfig: NextConfig = {
         hostname: "steamcdn-a.akamaihd.net",
         pathname: "/steamcommunity/public/images/apps/**",
       },
+      {
+        protocol: "https",
+        hostname: "cdn.akamai.steamstatic.com",
+      },
+      {
+        protocol: "https",
+        hostname: "cdn.cloudflare.steamstatic.com",
+      },
     ],
   },
 };

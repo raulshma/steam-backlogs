@@ -7,13 +7,14 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Clock, Gamepad2, Flame, Sparkles, ArrowUpAZ, TimerReset, ListFilter, ExternalLink, RefreshCw, LayoutGrid, Rows, Tag, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { type OwnedGame, type PlayerSummary } from "@/lib/steam-client";
+import { type OwnedGame, type PlayerSummary, type ProfileItemsEquipped } from "@/lib/steam-client";
 import { refreshSteamData, getGamePrices } from "@/app/actions";
 
 interface ProfileGamesProps {
   player: PlayerSummary;
   games: OwnedGame[];
   steamId: string;
+  profileItems: ProfileItemsEquipped | null;
 }
 
 type SortKey = "recent" | "total" | "name";
@@ -43,7 +44,7 @@ function buildGameView(game: OwnedGame): GameViewModel | null {
   };
 }
 
-export function ProfileGames({ player, games, steamId }: ProfileGamesProps) {
+export function ProfileGames({ player, games, steamId, profileItems }: ProfileGamesProps) {
   const router = useRouter();
   const [search, setSearch] = React.useState("");
   const [sortKey, setSortKey] = React.useState<SortKey>("total");
@@ -154,26 +155,88 @@ export function ProfileGames({ player, games, steamId }: ProfileGamesProps) {
 
       {/* Profile header */}
       <div className="relative overflow-hidden clip-chamfer border border-white/10 bg-panel-bg/60 backdrop-blur-xl">
+        {/* Profile Background Image/Video */}
+        {profileItems?.profile_background && (
+          <div className="absolute inset-0 z-0">
+            {profileItems.profile_background.item_movie_webm ? (
+              <video
+                autoPlay
+                loop
+                muted
+                playsInline
+                className="w-full h-full object-cover opacity-40"
+              >
+                <source src={profileItems.profile_background.item_movie_webm} type="video/webm" />
+                {profileItems.profile_background.item_movie_mp4 && (
+                  <source src={profileItems.profile_background.item_movie_mp4} type="video/mp4" />
+                )}
+              </video>
+            ) : profileItems.profile_background.item_image_large ? (
+              <Image
+                src={profileItems.profile_background.item_image_large}
+                alt="Profile Background"
+                fill
+                className="object-cover opacity-40"
+                unoptimized
+              />
+            ) : null}
+            {/* Gradient overlay for readability */}
+            <div className="absolute inset-0 bg-linear-to-r from-black/70 via-black/50 to-black/70" />
+          </div>
+        )}
+        
         {/* ... (existing header code) ... */}
         <div className="absolute inset-0 opacity-40 bg-[radial-gradient(circle_at_30%_20%,rgba(0,243,255,0.2),transparent_45%),radial-gradient(circle_at_70%_40%,rgba(255,0,255,0.16),transparent_40%)]" />
         <div className="absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-white/30 to-transparent" />
         
         {/* Decorative corner accents */}
-        <div className="absolute top-0 left-0 w-16 h-16 border-l-2 border-t-2 border-neon-cyan/50 rounded-tl-none" />
-        <div className="absolute bottom-0 right-0 w-16 h-16 border-r-2 border-b-2 border-neon-magenta/50 rounded-br-none" />
+        <div className="absolute top-0 left-0 w-16 h-16 border-l-2 border-t-2 border-neon-cyan/50 rounded-tl-none z-10" />
+        <div className="absolute bottom-0 right-0 w-16 h-16 border-r-2 border-b-2 border-neon-magenta/50 rounded-br-none z-10" />
 
-        <div className="relative grid gap-6 p-8 md:grid-cols-[auto,1fr] items-center">
-          <div className="relative w-32 h-32 clip-slant-right border border-neon-cyan/40 bg-black/60 group">
-            <div className="absolute inset-0 bg-[conic-gradient(from_120deg_at_50%_50%,rgba(0,243,255,0.4),rgba(255,0,255,0.25),rgba(0,243,255,0.4))] opacity-30 blur group-hover:opacity-60 transition-opacity" />
-            <Image
-              src={player.avatarfull}
-              alt={player.personaname}
-              fill
-              sizes="128px"
-              className="object-cover"
-              priority
-            />
-            <div className="absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-black/70 to-transparent" />
+        <div className="relative grid gap-6 p-8 md:grid-cols-[auto,1fr] items-center z-10">
+          {/* Avatar with optional animated frame */}
+          <div className="relative w-32 h-32">
+            {/* Avatar Frame (animated or static) */}
+            {profileItems?.avatar_frame && (
+              <div className="absolute inset-[-16px] z-20 pointer-events-none">
+                {profileItems.avatar_frame.item_movie_webm ? (
+                  <video
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="w-full h-full object-contain"
+                  >
+                    <source src={profileItems.avatar_frame.item_movie_webm} type="video/webm" />
+                    {profileItems.avatar_frame.item_movie_mp4 && (
+                      <source src={profileItems.avatar_frame.item_movie_mp4} type="video/mp4" />
+                    )}
+                  </video>
+                ) : profileItems.avatar_frame.item_image_large ? (
+                  <Image
+                    src={profileItems.avatar_frame.item_image_large}
+                    alt="Avatar Frame"
+                    fill
+                    className="object-contain"
+                    unoptimized
+                  />
+                ) : null}
+              </div>
+            )}
+            
+            {/* Avatar container */}
+            <div className="relative w-full h-full clip-slant-right border border-neon-cyan/40 bg-black/60 group overflow-hidden">
+              <div className="absolute inset-0 bg-[conic-gradient(from_120deg_at_50%_50%,rgba(0,243,255,0.4),rgba(255,0,255,0.25),rgba(0,243,255,0.4))] opacity-30 blur group-hover:opacity-60 transition-opacity" />
+              <Image
+                src={player.avatarfull}
+                alt={player.personaname}
+                fill
+                sizes="128px"
+                className="object-cover"
+                priority
+              />
+              <div className="absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-black/70 to-transparent" />
+            </div>
           </div>
 
           <div className="space-y-4">

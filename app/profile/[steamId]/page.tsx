@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Background } from "@/components/Background";
 import { ProfileGames } from "@/components/ProfileGames";
-import { getOwnedGames, getPlayerSummaries, resolveVanityUrl, type OwnedGame, type PlayerSummary } from "@/lib/steam-client";
+import { getOwnedGames, getPlayerSummaries, getProfileItemsEquipped, resolveVanityUrl, type OwnedGame, type PlayerSummary, type ProfileItemsEquipped } from "@/lib/steam-client";
 
 export const dynamic = "force-dynamic";
 
@@ -32,9 +32,10 @@ export default async function ProfileGamesPage({ params }: ProfilePageProps) {
     redirect("/profile");
   }
 
-  const [ownedGames, playerSummaries] = await Promise.all([
+  const [ownedGames, playerSummaries, profileItems] = await Promise.all([
     getOwnedGames({ steamId: resolvedSteamId, apiKey, accessToken }),
     getPlayerSummaries({ steamIds: [resolvedSteamId], apiKey }),
+    getProfileItemsEquipped({ steamId: resolvedSteamId, apiKey }),
   ]);
 
   const games: OwnedGame[] = ownedGames.games ?? [];
@@ -48,7 +49,7 @@ export default async function ProfileGamesPage({ params }: ProfilePageProps) {
     <main className="relative min-h-screen flex flex-col items-center p-6 overflow-hidden">
       <Background />
       <div className="w-full max-w-6xl z-10">
-        <ProfileGames player={player} games={games} steamId={resolvedSteamId} />
+        <ProfileGames player={player} games={games} steamId={resolvedSteamId} profileItems={profileItems} />
       </div>
     </main>
   );

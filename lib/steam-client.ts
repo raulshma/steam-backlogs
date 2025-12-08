@@ -269,3 +269,51 @@ export async function getGameSchema(params: {
     return null;
   }
 }
+
+// --- Profile Customization Types & Functions ---
+
+export type ProfileItemEquipped = {
+  communityitemid?: string;
+  item_type?: number;
+  appid?: number;
+  item_class?: number;
+  item_name?: string;
+  item_title?: string;
+  item_description?: string;
+  item_image_small?: string;
+  item_image_large?: string;
+  item_movie_webm?: string;
+  item_movie_mp4?: string;
+  item_movie_webm_small?: string;
+  item_movie_mp4_small?: string;
+};
+
+export type ProfileItemsEquipped = {
+  profile_background?: ProfileItemEquipped;
+  mini_profile_background?: ProfileItemEquipped;
+  avatar_frame?: ProfileItemEquipped;
+  animated_avatar?: ProfileItemEquipped;
+  profile_modifier?: ProfileItemEquipped;
+};
+
+export async function getProfileItemsEquipped(params: {
+  steamId: string;
+  apiKey?: string;
+}): Promise<ProfileItemsEquipped | null> {
+  const { steamId, apiKey } = params;
+  if (!apiKey) return null;
+
+  const query = new URLSearchParams({
+    key: apiKey,
+    steamid: steamId,
+  });
+
+  const url = `${STEAM_API_BASE}/IPlayerService/GetProfileItemsEquipped/v1/?${query.toString()}`;
+  try {
+    const data = await fetchJson<{ response: ProfileItemsEquipped }>(url);
+    return data.response ?? null;
+  } catch (e) {
+    console.error("Error fetching profile items equipped:", e);
+    return null;
+  }
+}
