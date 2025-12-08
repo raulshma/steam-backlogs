@@ -5,10 +5,10 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { Clock, Gamepad2, Flame, Sparkles, ArrowUpAZ, TimerReset, ListFilter, ExternalLink, RefreshCw } from "lucide-react";
+import { Clock, Gamepad2, Flame, Sparkles, ArrowUpAZ, TimerReset, ListFilter, ExternalLink, RefreshCw, LayoutGrid, Rows, Tag, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { type OwnedGame, type PlayerSummary } from "@/lib/steam-client";
-import { refreshSteamData } from "@/app/actions";
+import { refreshSteamData, getGamePrices } from "@/app/actions";
 
 interface ProfileGamesProps {
   player: PlayerSummary;
@@ -46,18 +46,37 @@ function buildGameView(game: OwnedGame): GameViewModel | null {
 export function ProfileGames({ player, games, steamId }: ProfileGamesProps) {
   const router = useRouter();
   const [search, setSearch] = React.useState("");
-  const [sortKey, setSortKey] = React.useState<SortKey>("recent");
+  const [sortKey, setSortKey] = React.useState<SortKey>("total");
   const [isRefreshing, setIsRefreshing] = React.useState(false);
+  const [view, setView] = React.useState<"grid" | "table">("grid");
+  const [prices, setPrices] = React.useState<Record<number, string>>({});
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const ITEMS_PER_PAGE = 50;
+  const fetchedIds = React.useRef(new Set<number>());
+  const gamesContainerRef = React.useRef<HTMLDivElement>(null);
+  const isFirstRun = React.useRef(true);
 
-  const handleRefresh = async () => {
-    setIsRefreshing(true);
-    try {
-      await refreshSteamData(steamId);
-      router.refresh();
-    } finally {
-      setIsRefreshing(false);
+  React.useEffect(() => {
+    const savedView = localStorage.getItem("steam-profile-view");
+    if (savedView === "grid" || savedView === "table") {
+      setView(savedView);
     }
+  }, []);
+
+  const setViewMode = (mode: "grid" | "table") => {
+    setView(mode);
+    localStorage.setItem("steam-profile-view", mode);
   };
+
+  const totals = React.useMemo(() => {
+    const totalHours = games.reduce((acc, g) => acc + (g.playtime_forever ?? 0), 0);
+    const recentHours = games.reduce((acc, g) => acc + (g.playtime_2weeks ?? 0), 0);
+    return {
+      totalHours: toHours(totalHours),
+      recentHours: toHours(recentHours),
+      count: games.length,
+    };
+  }, [games]);
 
   const viewGames = React.useMemo(() => {
     const mapped = games
@@ -77,15 +96,55 @@ export function ProfileGames({ player, games, steamId }: ProfileGamesProps) {
     return sorted;
   }, [games, search, sortKey]);
 
-  const totals = React.useMemo(() => {
-    const totalHours = games.reduce((acc, g) => acc + (g.playtime_forever ?? 0), 0);
-    const recentHours = games.reduce((acc, g) => acc + (g.playtime_2weeks ?? 0), 0);
-    return {
-      totalHours: toHours(totalHours),
-      recentHours: toHours(recentHours),
-      count: games.length,
-    };
-  }, [games]);
+  // Reset page when filters change
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [search, sortKey]);
+
+  const totalPages = Math.ceil(viewGames.length / ITEMS_PER_PAGE);
+
+  const renderedGames = React.useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    return viewGames.slice(start, start + ITEMS_PER_PAGE);
+  }, [viewGames, currentPage]);
+
+  React.useEffect(() => {
+    if (view === "table") {
+        // Fetch prices ONLY for the games currently rendered
+        // filtering by fetchedIds ref to avoid infinite loops if API returns no data for an ID
+        const gamesToFetch = renderedGames
+            .filter(g => !fetchedIds.current.has(g.appid))
+            .map(g => g.appid);
+        
+        if (gamesToFetch.length > 0) {
+            // Mark as fetched immediately
+            gamesToFetch.forEach(id => fetchedIds.current.add(id));
+            
+            getGamePrices(gamesToFetch).then(newPrices => {
+                setPrices(prev => ({ ...prev, ...newPrices }));
+            });
+        }
+    }
+  }, [view, renderedGames]);
+
+  // Scroll to games container when page changes
+  React.useEffect(() => {
+    if (isFirstRun.current) {
+      isFirstRun.current = false;
+      return;
+    }
+    gamesContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [currentPage]);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshSteamData(steamId);
+      router.refresh();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const headerGlow = "shadow-[0_0_30px_rgba(0,243,255,0.35)]";
 
@@ -95,6 +154,7 @@ export function ProfileGames({ player, games, steamId }: ProfileGamesProps) {
 
       {/* Profile header */}
       <div className="relative overflow-hidden clip-chamfer border border-white/10 bg-panel-bg/60 backdrop-blur-xl">
+        {/* ... (existing header code) ... */}
         <div className="absolute inset-0 opacity-40 bg-[radial-gradient(circle_at_30%_20%,rgba(0,243,255,0.2),transparent_45%),radial-gradient(circle_at_70%_40%,rgba(255,0,255,0.16),transparent_40%)]" />
         <div className="absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-white/30 to-transparent" />
         
@@ -222,11 +282,38 @@ export function ProfileGames({ player, games, steamId }: ProfileGamesProps) {
             icon={<ArrowUpAZ className="w-4 h-4" />}
             label="A-Z"
           />
+          <div className="w-px h-4 bg-white/10 mx-2" />
+          <div className="flex bg-black/40 border border-white/10 rounded-lg p-0.5">
+            <button
+              onClick={() => setViewMode("grid")}
+              className={cn(
+                "p-1.5 rounded transition-all",
+                view === "grid"
+                  ? "bg-neon-cyan/20 text-neon-cyan"
+                  : "text-white/40 hover:text-white"
+              )}
+              title="Grid View"
+            >
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setViewMode("table")}
+              className={cn(
+                "p-1.5 rounded transition-all",
+                view === "table"
+                  ? "bg-neon-cyan/20 text-neon-cyan"
+                  : "text-white/40 hover:text-white"
+              )}
+              title="Table View"
+            >
+              <Rows className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Games Grid */}
-      <div className="min-h-[50vh]">
+      <div ref={gamesContainerRef} className="min-h-[50vh] scroll-mt-32">
         <AnimatePresence initial={false} mode="wait">
           {viewGames.length === 0 ? (
             <motion.div
@@ -240,7 +327,7 @@ export function ProfileGames({ player, games, steamId }: ProfileGamesProps) {
             </motion.div>
           ) : (
             <motion.div
-              key="grid"
+              key={`${view}-${currentPage}-${search}`}
               initial="hidden"
               animate="visible"
               variants={{
@@ -250,69 +337,168 @@ export function ProfileGames({ player, games, steamId }: ProfileGamesProps) {
                   transition: { staggerChildren: 0.05 },
                 },
               }}
-              className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4"
+              className={cn(
+                view === "grid" 
+                  ? "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4"
+                  : "flex flex-col gap-2"
+              )}
             >
-              {viewGames.map((game) => (
-                <motion.div
-                  key={game.appid}
-                  variants={{
-                    hidden: { opacity: 0, scale: 0.9, y: 20 },
-                    visible: { opacity: 1, scale: 1, y: 0 },
-                  }}
-                  className="group relative aspect-2/3 overflow-hidden clip-slant-right border-l-2 border-white/10 bg-black/40 transition-all hover:border-l-neon-cyan hover:shadow-[0_0_30px_rgba(0,243,255,0.2)] hover:z-10"
-                >
-                  <Link href={`/game/${game.appid}`} className="block w-full h-full relative cursor-pointer">
-                    <GameCover game={game} />
+              {view === "grid" ? (
+                // Grid View
+                renderedGames.map((game) => (
+                  <motion.div
+                    key={game.appid}
+                    variants={{
+                      hidden: { opacity: 0, scale: 0.9, y: 20 },
+                      visible: { opacity: 1, scale: 1, y: 0 },
+                    }}
+                    className="group relative aspect-2/3 overflow-hidden clip-slant-right border-l-2 border-white/10 bg-black/40 transition-all hover:border-l-neon-cyan hover:shadow-[0_0_30px_rgba(0,243,255,0.2)] hover:z-10"
+                  >
+                    <Link href={`/game/${game.appid}`} className="block w-full h-full relative cursor-pointer">
+                      <GameCover game={game} />
+                      {/* ... existing grid item content ... */}
+                      <div className="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] z-10 bg-size-[100%_2px,3px_100%] pointer-events-none opacity-20 group-hover:opacity-40 transition-opacity" />
+                      
+                      <div className="absolute top-0 right-0 w-8 h-8 border-r-2 border-t-2 border-white/20 group-hover:border-neon-cyan transition-colors duration-300 z-20" />
 
-                    {/* Tech Overlay Lines */}
-                    <div className="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] z-10 bg-size-[100%_2px,3px_100%] pointer-events-none opacity-20 group-hover:opacity-40 transition-opacity" />
-                    
-                    {/* Corner Accent */}
-                    <div className="absolute top-0 right-0 w-8 h-8 border-r-2 border-t-2 border-white/20 group-hover:border-neon-cyan transition-colors duration-300 z-20" />
+                      <div className="absolute inset-0 bg-linear-to-t from-black via-black/40 to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-90 z-10" />
 
-                    {/* Gradient Overlay */}
-                    <div className="absolute inset-0 bg-linear-to-t from-black via-black/40 to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-90 z-10" />
-
-                    {/* Hover Overlay Content */}
-                    <div className="absolute inset-0 flex flex-col justify-end p-4 opacity-0 transition-opacity duration-300 group-hover:opacity-100 z-30">
-                        <div className="transform translate-y-4 transition-transform duration-300 group-hover:translate-y-0">
-                          <h3 className="line-clamp-2 text-sm font-bold text-white font-display uppercase tracking-wider mb-2 leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-                          {game.name}
-                          </h3>
-                          
-                          <div className="space-y-1.5 p-2 bg-black/60 backdrop-blur-md clip-slant-right border-l-2 border-neon-magenta/50">
-                          <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-neon-cyan">
-                              <Clock className="h-3 w-3" />
-                              <span>{game.playtimeHours}h Total</span>
-                          </div>
-                          {game.playtimeRecentHours > 0 && (
-                              <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-neon-magenta">
-                                  <Flame className="h-3 w-3" />
-                                  <span>{game.playtimeRecentHours}h Recent</span>
-                              </div>
-                          )}
-                          {game.lastPlayed && (
-                              <div className="text-[9px] text-white/40 font-mono mt-2 pt-2 border-t border-white/10">
-                                  Last: {new Date(game.lastPlayed * 1000).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
-                              </div>
-                          )}
-                          </div>
+                      <div className="absolute inset-0 flex flex-col justify-end p-4 opacity-0 transition-opacity duration-300 group-hover:opacity-100 z-30">
+                          <div className="transform translate-y-4 transition-transform duration-300 group-hover:translate-y-0">
+                            <h3 className="line-clamp-2 text-sm font-bold text-white font-display uppercase tracking-wider mb-2 leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+                            {game.name}
+                            </h3>
+                            
+                            <div className="space-y-1.5 p-2 bg-black/60 backdrop-blur-md clip-slant-right border-l-2 border-neon-magenta/50">
+                            <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-neon-cyan">
+                                <Clock className="h-3 w-3" />
+                                <span>{game.playtimeHours}h Total</span>
+                            </div>
+                            {game.playtimeRecentHours > 0 && (
+                                <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-neon-magenta">
+                                    <Flame className="h-3 w-3" />
+                                    <span>{game.playtimeRecentHours}h Recent</span>
+                                </div>
+                            )}
+                            {game.lastPlayed && (
+                                <div className="text-[9px] text-white/40 font-mono mt-2 pt-2 border-t border-white/10">
+                                    Last: {new Date(game.lastPlayed * 1000).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
+                                </div>
+                            )}
+                            </div>
+                        </div>
                       </div>
-                    </div>
 
-                    {/* Always Visible Title (Fade out on hover) */}
                       <div className="absolute bottom-0 left-0 right-0 p-3 transition-opacity duration-300 group-hover:opacity-0 z-20">
                           <h3 className="line-clamp-1 text-xs font-bold text-white/90 font-display uppercase tracking-wider shadow-black drop-shadow-md">
                               {game.name}
                           </h3>
                       </div>
-                  </Link>
+                    </Link>
+                  </motion.div>
+                ))
+              ) : (
+                // Table View
+                renderedGames.map((game) => (
+                  <motion.div
+                    key={game.appid}
+                    variants={{
+                      hidden: { opacity: 0, x: -20 },
+                      visible: { opacity: 1, x: 0 },
+                    }}
+                  >
+                    <Link 
+                      href={`/game/${game.appid}`}
+                      className="group flex items-center gap-4 p-4 bg-black/40 border-l-2 border-white/10 hover:border-l-neon-cyan hover:bg-white/5 transition-all clip-slant-right min-h-20"
+                    >
+                      <div className="relative w-24 h-12 shrink-0 overflow-hidden rounded-sm border border-white/10 group-hover:border-neon-cyan/50 transition-colors">
+                        {game.logoUrl ? (
+                          <Image
+                            src={game.logoUrl}
+                            alt={game.name}
+                            fill
+                            className="object-cover"
+                            sizes="96px"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-white/5 flex items-center justify-center">
+                            <Gamepad2 className="w-5 h-5 text-white/20" />
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-display font-bold text-white/90 uppercase tracking-wide truncate group-hover:text-neon-cyan transition-colors text-lg">
+                          {game.name}
+                        </h3>
+                      </div>
 
-                </motion.div>
-              ))}
+                      <div className="hidden sm:flex items-center gap-8 text-xs font-mono">
+                         <div className="w-24 text-right">
+                          <div className="text-white/40 uppercase tracking-wider text-[10px]">Price</div>
+                          <div className={cn("flex items-center justify-end gap-1", prices[game.appid] === "Free" ? "text-green-400" : "text-white/70")}>
+                            {prices[game.appid] ? (
+                                <>
+                                    <Tag className="w-3 h-3" />
+                                    {prices[game.appid]}
+                                </>
+                            ) : (
+                                <span className="text-white/20">...</span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="w-24 text-right">
+                          <div className="text-white/40 uppercase tracking-wider text-[10px]">Total</div>
+                          <div className="text-neon-cyan">{game.playtimeHours}h</div>
+                        </div>
+                        <div className="w-24 text-right">
+                          <div className="text-white/40 uppercase tracking-wider text-[10px]">Recent</div>
+                          <div className={cn(game.playtimeRecentHours > 0 ? "text-neon-magenta" : "text-white/20")}>
+                            {game.playtimeRecentHours > 0 ? `${game.playtimeRecentHours}h` : "-"}
+                          </div>
+                        </div>
+                        <div className="w-32 text-right">
+                          <div className="text-white/40 uppercase tracking-wider text-[10px]">Last Played</div>
+                          <div className="text-white/70">
+                            {game.lastPlayed 
+                              ? new Date(game.lastPlayed * 1000).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })
+                              : "Never"
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    </Link>
+                  </motion.div>
+                ))
+              )}
             </motion.div>
           )}
         </AnimatePresence>
+        
+        {/* Pagination Controls */}
+        {totalPages > 1 && (
+          <div className="flex justify-center items-center gap-4 py-8">
+            <button
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+              className="p-2 rounded-lg border border-white/10 bg-black/40 text-white/60 hover:text-white hover:border-neon-cyan disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            
+            <span className="text-sm font-mono text-white/60">
+              Page <span className="text-neon-cyan">{currentPage}</span> of <span className="text-white">{totalPages}</span>
+            </span>
+
+            <button
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+              className="p-2 rounded-lg border border-white/10 bg-black/40 text-white/60 hover:text-white hover:border-neon-cyan disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

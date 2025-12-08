@@ -60,3 +60,40 @@ export async function getRecentSearches(): Promise<RecentSearch[]> {
     return [];
   }
 }
+
+export async function getGamePrices(appIds: number[]): Promise<Record<number, string>> {
+  if (appIds.length === 0) return {};
+
+  try {
+    // Steam Store API allows comma-separated appids
+    // Limiting to chunks of 25 to be safe with URL length and server limits
+    const chunks = [];
+    for (let i = 0; i < appIds.length; i += 25) {
+      chunks.push(appIds.slice(i, i + 25));
+    }
+
+    const results: Record<number, string> = {};
+
+    for (const chunk of chunks) {
+      const url = `https://store.steampowered.com/api/appdetails?appids=${chunk.join(",")}&filters=price_overview`;
+      
+      const res = await fetch(url, { next: { revalidate: 3600 } }); // Cache for 1 hour
+      if (!res.ok) continue;
+
+      const data = await res.json();
+      
+      for (const appId of chunk) {
+        if (data[appId] && data[appId].success && data[appId].data && data[appId].data.price_overview) {
+          results[appId] = data[appId].data.price_overview.final_formatted;
+        } else if (data[appId] && data[appId].success && data[appId].data && data[appId].data.is_free) {
+           results[appId] = "Free";
+        }
+      }
+    }
+
+    return results;
+  } catch (error) {
+    console.error("Failed to fetch game prices:", error);
+    return {};
+  }
+}
