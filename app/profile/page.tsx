@@ -31,20 +31,29 @@ export default function ProfilePage() {
           {/* Back Button */}
           <button
             onClick={() => router.push("/")}
-            className="group flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-neon-cyan/50 transition-all duration-300"
+            className="group relative flex items-center gap-2 px-6 py-2 bg-black/40 hover:bg-neon-cyan/10 border-l-2 border-neon-cyan/40 hover:border-l-neon-cyan transition-all duration-300 clip-slant-right"
           >
-            <ArrowLeft className="w-5 h-5 text-white/40 group-hover:text-neon-cyan transition-colors duration-300" />
-            <span className="text-sm font-display tracking-wider text-white/60 group-hover:text-white uppercase">
-              Back
+            <div className="absolute inset-0 bg-linear-to-r from-neon-cyan/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+            <ArrowLeft className="w-5 h-5 text-neon-cyan/70 group-hover:text-neon-cyan transition-colors duration-300" />
+            <span className="text-sm font-display font-bold tracking-widest text-white/70 group-hover:text-white uppercase">
+              Return
             </span>
           </button>
 
           {/* Title */}
-          <div className="flex items-center gap-3">
-            <Settings className="w-8 h-8 text-neon-cyan animate-pulse-slow" />
-            <h1 className="text-4xl md:text-5xl font-display font-bold tracking-tighter text-transparent bg-clip-text bg-linear-to-r from-neon-cyan to-neon-magenta">
-              PROFILE
-            </h1>
+          <div className="flex items-center gap-4">
+            <div className="relative">
+              <Settings className="w-8 h-8 text-neon-cyan animate-pulse-slow" />
+              <div className="absolute inset-0 blur-sm text-neon-cyan opacity-50">
+                <Settings className="w-8 h-8" />
+              </div>
+            </div>
+            <div className="flex flex-col">
+              <h1 className="text-4xl md:text-5xl font-display font-black tracking-tighter text-transparent bg-clip-text bg-linear-to-r from-white via-neon-cyan to-white drop-shadow-[0_0_10px_rgba(0,243,255,0.3)]">
+                PROFILE
+              </h1>
+              <div className="h-0.5 w-full bg-linear-to-r from-neon-cyan/0 via-neon-cyan/50 to-neon-cyan/0" />
+            </div>
           </div>
 
           {/* Spacer for layout balance */}

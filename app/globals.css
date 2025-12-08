@@ -6,28 +6,58 @@
 
   --color-neon-cyan: #00f3ff;
   --color-neon-magenta: #ff00ff;
-  --color-deep-bg: #050505;
-  --color-panel-bg: #0a0a0a;
+  --color-deep-bg: #030303;
+  --color-panel-bg: #080808;
   
   --animate-pulse-slow: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   --animate-glow: glow 2s ease-in-out infinite alternate;
+  --animate-glitch: glitch 1s linear infinite;
 
   @keyframes glow {
     from {
-      box-shadow: 0 0 10px -5px var(--color-neon-cyan);
+      box-shadow: 0 0 5px -2px var(--color-neon-cyan);
     }
     to {
-      box-shadow: 0 0 20px 5px var(--color-neon-cyan);
+      box-shadow: 0 0 15px 2px var(--color-neon-cyan);
     }
+  }
+
+  @keyframes glitch {
+    2%, 64% { transform: translate(2px,0) skew(0deg); }
+    4%, 60% { transform: translate(-2px,0) skew(0deg); }
+    62% { transform: translate(0,0) skew(5deg); }
   }
 }
 
-@utility clip-path-slant {
+@utility clip-slant-right {
   clip-path: polygon(
     0 0,
     100% 0,
-    100% calc(100% - 10px),
-    calc(100% - 10px) 100%,
+    100% calc(100% - 15px),
+    calc(100% - 15px) 100%,
+    0 100%
+  );
+}
+
+@utility clip-chamfer {
+  clip-path: polygon(
+    15px 0,
+    calc(100% - 15px) 0,
+    100% 15px,
+    100% calc(100% - 15px),
+    calc(100% - 15px) 100%,
+    15px 100%,
+    0 calc(100% - 15px),
+    0 15px
+  );
+}
+
+@utility clip-corner-br {
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 15px),
+    calc(100% - 15px) 100%,
     0 100%
   );
 }

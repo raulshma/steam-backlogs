@@ -1,0 +1,271 @@
+import "server-only";
+
+const STEAM_API_BASE = "https://api.steampowered.com";
+
+export type OwnedGame = {
+  appid: number;
+  name?: string;
+  img_icon_url?: string;
+  img_logo_url?: string;
+  playtime_forever?: number; // minutes
+  playtime_2weeks?: number; // minutes
+  rtime_last_played?: number; // unix seconds
+  has_community_visible_stats?: boolean;
+  playtime_windows_forever?: number;
+  playtime_mac_forever?: number;
+  playtime_linux_forever?: number;
+  content_descriptorids?: number[];
+  sortas?: string;
+  capsule_filename?: string;
+};
+
+export type PlayerSummary = {
+  steamid: string;
+  personaname: string;
+  profileurl: string;
+  avatar: string;
+  avatarmedium: string;
+  avatarfull: string;
+  personastate: number;
+  realname?: string;
+  timecreated?: number;
+  loccountrycode?: string;
+  gameid?: string;
+  gameextrainfo?: string;
+  lastlogoff?: number;
+};
+
+type OwnedGamesResponse = {
+  game_count?: number;
+  games?: OwnedGame[];
+};
+
+type PlayerSummaryResponse = {
+  players: PlayerSummary[];
+};
+
+type ResolveVanityResponse = {
+  success: number;
+  steamid?: string;
+  message?: string;
+};
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { next: { revalidate: 900 } }); // 15 minutes cache
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Steam API error (${res.status}): ${text}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export async function getOwnedGames(params: {
+  steamId: string;
+  apiKey?: string;
+  accessToken?: string;
+  language?: string;
+}): Promise<OwnedGamesResponse> {
+  const { steamId, apiKey, accessToken, language = "en" } = params;
+  const query = new URLSearchParams({
+    steamid: steamId,
+    include_appinfo: "true",
+    include_played_free_games: "true",
+    include_free_sub: "true",
+    skip_unvetted_apps: "false",
+    include_extended_appinfo: "true",
+    language,
+  });
+
+  // Prefer access_token when provided; fall back to API key for compatibility.
+  if (accessToken) {
+    query.set("access_token", accessToken);
+  } else if (apiKey) {
+    query.set("key", apiKey);
+  }
+
+  if (!query.get("access_token") && !query.get("key")) {
+    throw new Error("Steam credentials are missing (apiKey or accessToken required)");
+  }
+
+  const url = `${STEAM_API_BASE}/IPlayerService/GetOwnedGames/v1/?${query.toString()}`;
+  const data = await fetchJson<{ response: OwnedGamesResponse }>(url);
+  return data.response ?? {};
+}
+
+export async function getPlayerSummaries(params: {
+  steamIds: string[];
+  apiKey?: string;
+}): Promise<PlayerSummary[]> {
+  const { steamIds, apiKey } = params;
+  if (!apiKey) {
+    throw new Error("Steam API key is required for GetPlayerSummaries");
+  }
+
+  const query = new URLSearchParams({
+    key: apiKey,
+    steamids: steamIds.join(","),
+  });
+
+  const url = `${STEAM_API_BASE}/ISteamUser/GetPlayerSummaries/v2/?${query.toString()}`;
+  const data = await fetchJson<{ response: PlayerSummaryResponse }>(url);
+  return data.response?.players ?? [];
+}
+
+export async function resolveVanityUrl(params: { vanity: string; apiKey?: string }): Promise<string | null> {
+  const { vanity, apiKey } = params;
+  if (!apiKey) return null;
+
+  const query = new URLSearchParams({ key: apiKey, vanityurl: vanity });
+  const url = `${STEAM_API_BASE}/ISteamUser/ResolveVanityURL/v1/?${query.toString()}`;
+  const data = await fetchJson<{ response: ResolveVanityResponse }>(url);
+  if (data.response?.success === 1 && data.response.steamid) {
+    return data.response.steamid;
+  }
+  return null;
+}
+
+// --- New Game Details Types & Functions ---
+
+export type GameDetails = {
+  type: string;
+  name: string;
+  steam_appid: number;
+  required_age: number;
+  is_free: boolean;
+  header_image: string;
+  short_description: string;
+  detailed_description: string;
+  about_the_game: string;
+  supported_languages: string;
+  website: string;
+  pc_requirements: { minimum: string; recommended?: string };
+  mac_requirements: { minimum: string; recommended?: string };
+  linux_requirements: { minimum: string; recommended?: string };
+  developers: string[];
+  publishers: string[];
+  price_overview?: {
+    currency: string;
+    initial: number;
+    final: number;
+    discount_percent: number;
+    initial_formatted: string;
+    final_formatted: string;
+  };
+  platforms: { windows: boolean; mac: boolean; linux: boolean };
+  metacritic?: { score: number; url: string };
+  categories?: { id: number; description: string }[];
+  genres?: { id: string; description: string }[];
+  screenshots?: { id: number; path_thumbnail: string; path_full: string }[];
+  movies?: { 
+    id: number; 
+    name: string; 
+    thumbnail: string; 
+    webm?: { 480: string; max: string }; 
+    mp4?: { 480: string; max: string };
+    dash_av1?: string;
+    dash_h264?: string;
+    hls_h264?: string;
+    highlight?: boolean;
+  }[];
+  recommendations?: { total: number };
+  release_date: { coming_soon: boolean; date: string };
+  background: string;
+  background_raw: string;
+};
+
+export type GameNewsItem = {
+  gid: string;
+  title: string;
+  url: string;
+  is_external_url: boolean;
+  author: string;
+  contents: string;
+  feedlabel: string;
+  date: number;
+  feedname: string;
+  feed_type: number;
+  appid: number;
+};
+
+export type GameUserStats = {
+  steamID: string;
+  gameName: string;
+  stats?: { name: string; value: number }[];
+  achievements?: { apiname: string; achieved: number; unlocktime: number }[];
+};
+
+export type GameSchema = {
+  gameName: string;
+  gameVersion: string;
+  availableGameStats?: {
+    stats?: { name: string; defaultvalue: number; displayName: string }[];
+    achievements?: {
+      name: string;
+      defaultvalue: number;
+      displayName: string;
+      hidden: number;
+      description: string;
+      icon: string;
+      icongray: string;
+    }[];
+  };
+};
+
+export async function getGameDetails(appId: string): Promise<GameDetails | null> {
+  // Determine query param for language if needed, but AppDetails usually takes 'l' or 'cc'
+  // using store.steampowered.com/api/appdetails
+  const url = `https://store.steampowered.com/api/appdetails?appids=${appId}`;
+  
+  // Note: The Store API is rate limited. Next.js caching helps.
+  const res = await fetch(url, { next: { revalidate: 86400 } }); // Cache for 24 hours
+  if (!res.ok) return null; // API might block server IPs or be down
+
+  const data = await res.json();
+  // Response format: { [appId]: { success: boolean, data: GameDetails } }
+  if (data && data[appId] && data[appId].success) {
+    return data[appId].data;
+  }
+  return null;
+}
+
+export async function getGameNews(appId: string, count = 5): Promise<GameNewsItem[]> {
+  const url = `${STEAM_API_BASE}/ISteamNews/GetNewsForApp/v2/?appid=${appId}&count=${count}&maxlength=300&format=json`;
+  const data = await fetchJson<{ appnews: { newsitems: GameNewsItem[] } }>(url);
+  return data.appnews?.newsitems ?? [];
+}
+
+export async function getUserGameStats(params: {
+  steamId: string;
+  appId: string;
+  apiKey?: string;
+}): Promise<GameUserStats | null> {
+  const { steamId, appId, apiKey } = params;
+  if (!apiKey) return null;
+
+  const url = `${STEAM_API_BASE}/ISteamUserStats/GetUserStatsForGame/v2/?appid=${appId}&key=${apiKey}&steamid=${steamId}`;
+  try {
+    const data = await fetchJson<{ playerstats: GameUserStats }>(url);
+    return data.playerstats;
+  } catch (e) {
+    // This endpoint 400s if user has no stats/game not owned
+    console.error("Error fetching user stats:", e);
+    return null;
+  }
+}
+
+export async function getGameSchema(params: {
+  appId: string;
+  apiKey?: string;
+}): Promise<GameSchema | null> {
+  const { appId, apiKey } = params;
+  if (!apiKey) return null;
+
+  const url = `${STEAM_API_BASE}/ISteamUserStats/GetSchemaForGame/v2/?key=${apiKey}&appid=${appId}`;
+  try {
+    const data = await fetchJson<{ game: GameSchema }>(url);
+    return data.game;
+  } catch (e) {
+    console.error("Error fetching game schema:", e);
+    return null;
+  }
+}
