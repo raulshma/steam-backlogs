@@ -19,6 +19,38 @@ export function GameMedia({ game }: { game: GameDetails }) {
     setMounted(true);
   }, []);
 
+  // Zoom implementation
+  const [zoomState, setZoomState] = React.useState<{
+    x: number;
+    y: number;
+    mouseX: number;
+    mouseY: number;
+    width: number;
+    height: number;
+    show: boolean;
+  } | null>(null);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    setZoomState({
+      x,
+      y,
+      mouseX: e.clientX,
+      mouseY: e.clientY,
+      width: rect.width,
+      height: rect.height,
+      show: true,
+    });
+  };
+
+  const handleMouseLeave = () => {
+    setZoomState((prev) => (prev ? { ...prev, show: false } : null));
+  };
+
+
   if (screenshots.length === 0 && movies.length === 0) return null;
 
   return (
@@ -73,7 +105,10 @@ export function GameMedia({ game }: { game: GameDetails }) {
             key={shot.id}
             layoutId={`screenshot-${shot.id}`}
             className="group relative aspect-video rounded-lg overflow-hidden border border-white/10 bg-black cursor-pointer"
-            onClick={() => setSelectedScreenshot(shot.path_full)}
+            onClick={() => {
+                setSelectedScreenshot(shot.path_full);
+                setZoomState(null);
+            }}
             whileHover={{ scale: 1.05 }}
             transition={{ duration: 0.2 }}
           >
@@ -97,7 +132,7 @@ export function GameMedia({ game }: { game: GameDetails }) {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.3 }}
-                className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-xl flex items-center justify-center p-4"
+                className="fixed inset-0 z-100 bg-black/95 backdrop-blur-xl flex items-center justify-center p-4 cursor-none"
                 onClick={() => setSelectedScreenshot(null)}
             >
                 <motion.div 
@@ -105,20 +140,46 @@ export function GameMedia({ game }: { game: GameDetails }) {
                     animate={{ scale: 1, opacity: 1 }}
                     exit={{ scale: 0.9, opacity: 0 }}
                     transition={{ type: "spring", damping: 25, stiffness: 300 }}
-                    className="relative w-full h-full max-w-7xl max-h-[90vh]"
+                    className="relative w-full h-full max-w-7xl max-h-[90vh] overflow-hidden rounded-lg cursor-crosshair"
                     onClick={(e) => e.stopPropagation()}
+                    onMouseMove={handleMouseMove}
+                    onMouseLeave={handleMouseLeave}
                 >
                     <Image
                         src={selectedScreenshot}
                         alt="Full size screenshot"
                         fill
-                        className="object-contain"
+                        className="object-contain pointer-events-none"
                         quality={100}
                         unoptimized
                     />
+                    
+                    {/* Magnifier Lens */}
+                    <AnimatePresence>
+                        {zoomState?.show && (
+                            <motion.div
+                                initial={{ scale: 0, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                exit={{ scale: 0, opacity: 0 }}
+                                className="fixed pointer-events-none z-110 rounded-full border-2 border-neon-cyan shadow-[0_0_20px_rgba(0,243,255,0.3)] bg-black overflow-hidden"
+                                style={{
+                                    width: 200,
+                                    height: 200,
+                                    left: zoomState.mouseX + 20, // Offset to right
+                                    top: zoomState.mouseY - 220, // Offset to top (height + 20px padding)
+                                    backgroundImage: `url(${selectedScreenshot})`,
+                                    backgroundSize: `${zoomState.width * 5}px ${zoomState.height * 5}px`,
+                                    backgroundPositionX: `${100 - zoomState.x * 5}px`,
+                                    backgroundPositionY: `${100 - zoomState.y * 5}px`,
+                                    backgroundRepeat: 'no-repeat'
+                                }}
+                            />
+                        )}
+                    </AnimatePresence>
+
                     <button 
                         onClick={() => setSelectedScreenshot(null)}
-                        className="absolute top-4 right-4 p-2 bg-black/50 hover:bg-neon-cyan/20 text-white border border-white/20 hover:border-neon-cyan rounded-full transition-all group"
+                        className="absolute top-4 right-4 p-2 bg-black/50 hover:bg-neon-cyan/20 text-white border border-white/20 hover:border-neon-cyan rounded-full transition-all group z-120"
                     >
                         <X className="w-6 h-6 group-hover:scale-110 transition-transform" />
                     </button>
