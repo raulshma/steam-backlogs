@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Calendar, Building2, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Calendar, Building2, Volume2, VolumeX, Play, Pause } from "lucide-react";
 import { type GameDetails } from "@/lib/steam-client";
 import { cn } from "@/lib/utils";
 
@@ -20,8 +20,23 @@ export function GameHeader({ game }: { game: GameDetails }) {
   
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [isMuted, setIsMuted] = React.useState(true);
+  const [isPlaying, setIsPlaying] = React.useState(true);
   const [isVideoReady, setIsVideoReady] = React.useState(false);
   const [videoError, setVideoError] = React.useState(false);
+  const userManualPause = React.useRef(false);
+
+  // Initialize preference on mount
+  React.useEffect(() => {
+    try {
+        const saved = localStorage.getItem("steam_backlogs_autoplay");
+        if (saved === "false") {
+            userManualPause.current = true;
+            setIsPlaying(false);
+        }
+    } catch (e) {
+        // Ignore localStorage errors
+    }
+  }, []);
 
   // Debug logging
   React.useEffect(() => {
@@ -50,8 +65,10 @@ export function GameHeader({ game }: { game: GameDetails }) {
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            // Video is visible - play it
-            video.play().catch(e => console.log("Play prevented:", e));
+            // Video is visible - play it if not manually paused
+            if (!userManualPause.current) {
+                video.play().catch(e => console.log("Play prevented:", e));
+            }
           } else {
             // Video is out of view - pause it
             video.pause();
@@ -100,7 +117,9 @@ export function GameHeader({ game }: { game: GameDetails }) {
           
           hls.on(Hls.Events.MANIFEST_PARSED, () => {
             console.log("HLS manifest parsed, starting playback");
-            video.play().catch(e => console.log("Autoplay blocked:", e));
+            if (!userManualPause.current) {
+                video.play().catch(e => console.log("Autoplay blocked:", e));
+            }
           });
           
           hls.on(Hls.Events.ERROR, (_event: string, data: { fatal: boolean }) => {
@@ -147,6 +166,20 @@ export function GameHeader({ game }: { game: GameDetails }) {
     }
   };
 
+  const togglePlay = () => {
+    if (videoRef.current) {
+        if (videoRef.current.paused) {
+            videoRef.current.play();
+            userManualPause.current = false;
+            localStorage.setItem("steam_backlogs_autoplay", "true");
+        } else {
+            videoRef.current.pause();
+            userManualPause.current = true;
+            localStorage.setItem("steam_backlogs_autoplay", "false");
+        }
+    }
+  };
+
   return (
     <div className="relative w-full h-[60vh] lg:h-[70vh] flex flex-col justify-end overflow-hidden group">
       {/* Background Media - Netflix Style Full Cover */}
@@ -158,7 +191,7 @@ export function GameHeader({ game }: { game: GameDetails }) {
         fill
         className={cn(
           "object-cover transition-opacity duration-1000 z-0",
-          isVideoReady && !videoError ? "opacity-0" : "opacity-70"
+          isVideoReady && !videoError && isPlaying ? "opacity-0" : "opacity-70"
         )}
         priority
         unoptimized
@@ -168,15 +201,17 @@ export function GameHeader({ game }: { game: GameDetails }) {
       {videoUrl && !videoError && (
         <video
           ref={videoRef}
-          autoPlay
+          // Removed autoPlay to allow manual control & preference respect
           loop
           muted={isMuted}
           playsInline
           onCanPlay={handleVideoReady}
           onError={handleVideoError}
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
           className={cn(
             "absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 z-1",
-            isVideoReady ? "opacity-100" : "opacity-0"
+            isVideoReady && isPlaying ? "opacity-100" : "opacity-0"
           )}
         />
       )}
@@ -201,21 +236,38 @@ export function GameHeader({ game }: { game: GameDetails }) {
             <ArrowLeft className="w-3 h-3 group-hover:-translate-x-1 transition-transform" />
             Back to Library
         </Link>
-
-        {/* Mute/Unmute Button */}
-        {videoUrl && isVideoReady && !videoError && (
-            <button
-            onClick={toggleMute}
-            className="p-3 rounded-full border border-white/20 bg-black/30 backdrop-blur-md text-white/80 hover:bg-white/10 hover:text-white transition-all group"
-            aria-label={isMuted ? "Unmute" : "Mute"}
-            >
-            {isMuted ? (
-                <VolumeX className="w-5 h-5 group-hover:scale-110 transition-transform" />
-            ) : (
-                <Volume2 className="w-5 h-5 group-hover:scale-110 transition-transform" />
+        
+        <div className="flex gap-2">
+            {/* Play/Pause Button */}
+            {videoUrl && isVideoReady && !videoError && (
+                <button
+                    onClick={togglePlay}
+                    className="p-3 rounded-full border border-white/20 bg-black/30 backdrop-blur-md text-white/80 hover:bg-white/10 hover:text-white transition-all group"
+                    aria-label={isPlaying ? "Pause" : "Play"}
+                >
+                    {isPlaying ? (
+                        <Pause className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                    ) : (
+                        <Play className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                    )}
+                </button>
             )}
-            </button>
-        )}
+
+            {/* Mute/Unmute Button */}
+            {videoUrl && isVideoReady && !videoError && (
+                <button
+                onClick={toggleMute}
+                className="p-3 rounded-full border border-white/20 bg-black/30 backdrop-blur-md text-white/80 hover:bg-white/10 hover:text-white transition-all group"
+                aria-label={isMuted ? "Unmute" : "Mute"}
+                >
+                {isMuted ? (
+                    <VolumeX className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                ) : (
+                    <Volume2 className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                )}
+                </button>
+            )}
+        </div>
       </div>
 
       <div className="container mx-auto px-4 pb-12 relative z-10">
