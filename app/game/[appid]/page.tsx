@@ -46,66 +46,83 @@ export default async function GamePage({ params }: PageProps) {
   }
 
   return (
-    <main className="min-h-screen bg-deep-bg text-white selection:bg-neon-cyan selection:text-black pb-20">
+    <main className="min-h-screen bg-deep-bg text-white selection:bg-neon-cyan selection:text-black pb-20 relative overflow-hidden">
+        {/* Background Fix - Pass the full game object to header but we might need a separate background component if we want it fixed 
+            For now, GameHeader handles the background. We need to make sure it covers properly.
+        */}
       <GameHeader game={game} />
       
-      <div className="container mx-auto px-4 mt-12 space-y-16">
-        <div className="grid lg:grid-cols-[1fr,350px] gap-12">
-            <div className="space-y-16">
-                <GameMedia game={game} />
-                <GameDescription game={game} />
-                <GameStats stats={stats} schema={schema} />
-                <GameNews news={news} />
+      <div className="container mx-auto px-4 mt-8 relative z-10">
+        {/* Bento Grid Layout */}
+        <div className="grid grid-cols-1 md:grid-cols-6 lg:grid-cols-12 gap-6 auto-rows-min">
+            
+            {/* Row 1: Left Stats & Main Media Scope */}
+            
+            {/* Media Area - Large Feature */}
+            <div className="col-span-1 md:col-span-6 lg:col-span-8 row-span-2 space-y-6">
+                 {/* Glass container for media */}
+                 <div className="p-1 rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm shadow-[0_0_50px_rgba(0,0,0,0.5)]">
+                    <GameMedia game={game} />
+                 </div>
+
+                 {/* Description below media for reading flow */}
+                 <div className="p-8 rounded-xl bg-black/60 border border-white/10 backdrop-blur-md">
+                    <GameDescription game={game} />
+                 </div>
             </div>
 
-            <div className="space-y-8">
-                {/* Sidebar Info */}
-                <div className="p-6 clip-chamfer bg-panel-bg border border-white/10 space-y-6 sticky top-8">
-                    <h3 className="text-lg font-bold font-display uppercase tracking-widest text-white/50 border-b border-white/10 pb-2">
-                        System Data
-                    </h3>
-                    
-                    <div className="space-y-4">
+            {/* Sidebar / Right Column - Sticky-ish */}
+            <div className="col-span-1 md:col-span-6 lg:col-span-4 space-y-6 flex flex-col h-full">
+                
+                {/* Purchase / Actions Card */}
+                <div className="p-6 rounded-xl bg-neon-cyan/5 border border-neon-cyan/20 backdrop-blur-md shadow-[0_0_30px_rgba(0,243,255,0.1)]">
+                     <div className="flex justify-between items-end mb-4">
+                        <div className="text-xs font-mono uppercase text-neon-cyan/80 tracking-widest">Access Node</div>
                         {game.price_overview && (
-                            <div>
-                                <div className="text-xs text-white/40 uppercase tracking-wider mb-1">Price</div>
-                                <div className="text-xl font-bold text-neon-cyan neon-glow">
-                                    {game.price_overview.final_formatted}
-                                </div>
+                            <div className="text-3xl font-bold font-display text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.5)]">
+                                {game.price_overview.final_formatted}
                             </div>
                         )}
-                        
-                        <div>
-                            <div className="text-xs text-white/40 uppercase tracking-wider mb-1">App ID</div>
-                            <div className="font-mono text-white/80">{game.steam_appid}</div>
-                        </div>
+                     </div>
+                     
+                     <a 
+                        href={`https://store.steampowered.com/app/${game.steam_appid}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block w-full py-4 text-center bg-neon-cyan/80 text-black font-bold font-display text-xl uppercase tracking-widest hover:bg-neon-cyan hover:scale-[1.02] transition-all rounded-lg shadow-[0_0_20px_rgba(0,243,255,0.4)]"
+                     >
+                        Initialize
+                     </a>
+                     <div className="mt-3 text-center text-[10px] uppercase font-mono text-white/40">
+                         App ID: {game.steam_appid}
+                     </div>
+                </div>
 
-                        {game.categories && (
-                            <div>
-                                <div className="text-xs text-white/40 uppercase tracking-wider mb-2">Features</div>
-                                <div className="flex flex-wrap gap-2">
-                                    {game.categories.map(c => (
-                                        <span key={c.id} className="text-[10px] px-2 py-1 bg-white/5 border border-white/10 text-white/60 uppercase">
-                                            {c.description}
-                                        </span>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
+                {/* Game Stats Compact */}
+                <div className="p-6 rounded-xl bg-black/40 border border-white/10 backdrop-blur-sm">
+                    <GameStats stats={stats} schema={schema} />
+                </div>
 
-                    <div className="pt-4 border-t border-white/10">
-                        <a 
-                            href={`https://store.steampowered.com/app/${game.steam_appid}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="block w-full py-3 text-center bg-neon-cyan/10 border border-neon-cyan text-neon-cyan font-bold uppercase tracking-widest hover:bg-neon-cyan hover:text-black transition-all clip-slant-right"
-                        >
-                            View on Store
-                        </a>
+                 {/* Features / Categories */}
+                 <div className="p-6 rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm">
+                    <h3 className="text-xs font-bold font-display uppercase tracking-widest text-white/50 mb-4 border-b border-white/10 pb-2">
+                        System Modules
+                    </h3>
+                    <div className="flex flex-wrap gap-2">
+                        {game.categories?.map(c => (
+                            <span key={c.id} className="text-[10px] px-2 py-1 rounded bg-black/50 border border-white/10 text-white/60 uppercase hover:text-neon-cyan hover:border-neon-cyan/30 transition-colors cursor-default">
+                                {c.description}
+                            </span>
+                        ))}
                     </div>
                 </div>
+
+                {/* News Feed - Scrollable potentially */}
+                <div className="flex-1 min-h-[300px] p-6 rounded-xl bg-linear-to-b from-black/60 to-black/40 border border-white/10 backdrop-blur-sm">
+                    <GameNews news={news} />
+                </div>
             </div>
+
         </div>
       </div>
     </main>

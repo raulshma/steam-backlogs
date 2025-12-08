@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Calendar, Building2, Globe, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Calendar, Building2, Volume2, VolumeX } from "lucide-react";
 import { type GameDetails } from "@/lib/steam-client";
 import { cn } from "@/lib/utils";
 
@@ -148,7 +148,7 @@ export function GameHeader({ game }: { game: GameDetails }) {
   };
 
   return (
-    <div className="relative w-full min-h-[80vh] lg:min-h-[85vh] flex flex-col justify-end overflow-hidden">
+    <div className="relative w-full h-[60vh] lg:h-[70vh] flex flex-col justify-end overflow-hidden group">
       {/* Background Media - Netflix Style Full Cover */}
       
       {/* Fallback image - always render at bottom layer */}
@@ -184,102 +184,85 @@ export function GameHeader({ game }: { game: GameDetails }) {
       {/* Netflix-style Gradients for content readability - above video */}
       <div className="absolute inset-0 z-2 pointer-events-none">
         {/* Bottom gradient - strong for content area */}
-        <div className="absolute inset-0 bg-linear-to-t from-deep-bg via-deep-bg/90 via-20% to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-t from-deep-bg via-deep-bg/60 via-40% to-transparent" />
         {/* Top vignette */}
-        <div className="absolute inset-0 bg-linear-to-b from-deep-bg/60 via-transparent via-30% to-transparent" />
-        {/* Left side gradient for text readability */}
-        <div className="absolute inset-0 bg-linear-to-r from-deep-bg/80 via-deep-bg/40 via-40% to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-b from-deep-bg/80 via-transparent via-30% to-transparent" />
       </div>
 
       {/* Cyberpunk Grid Overlay - subtle */}
       <div className="absolute inset-0 z-3 pointer-events-none bg-[linear-gradient(rgba(0,243,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(0,243,255,0.02)_1px,transparent_1px)] bg-size-[40px_40px] mask-[radial-gradient(ellipse_at_center,black_30%,transparent_70%)]" />
 
-      {/* Mute/Unmute Button - Netflix style */}
-      {videoUrl && isVideoReady && !videoError && (
-        <button
-          onClick={toggleMute}
-          className="absolute top-24 right-8 z-20 p-3 rounded-full border border-white/40 bg-black/30 backdrop-blur-sm text-white/80 hover:bg-white/20 hover:text-white transition-all group"
-          aria-label={isMuted ? "Unmute" : "Mute"}
-        >
-          {isMuted ? (
-            <VolumeX className="w-5 h-5 group-hover:scale-110 transition-transform" />
-          ) : (
-            <Volume2 className="w-5 h-5 group-hover:scale-110 transition-transform" />
-          )}
-        </button>
-      )}
-
-      <div className="container mx-auto px-4 pb-12 relative z-10">
+      {/* Navigation & Actions */}
+      <div className="absolute top-0 left-0 w-full p-6 z-20 flex justify-between items-start">
         <Link 
-          href="/"
-          className="inline-flex items-center gap-2 text-neon-cyan hover:text-white transition-colors mb-8 group font-mono text-sm uppercase tracking-widest"
+            href="/"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-black/40 backdrop-blur-md border border-white/10 rounded-full text-white/80 hover:text-white hover:bg-black/60 hover:border-white/30 transition-all group font-mono text-xs uppercase tracking-widest"
         >
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          Back to Library
+            <ArrowLeft className="w-3 h-3 group-hover:-translate-x-1 transition-transform" />
+            Back to Library
         </Link>
 
-        <div className="grid lg:grid-cols-[auto,1fr] gap-8 items-end">
-          {/* Cover Art */}
-          <div className="relative w-64 aspect-[2/3] clip-slant-right border-l-2 border-neon-cyan shadow-[0_0_30px_rgba(0,243,255,0.2)] hidden md:block">
-            <Image
-              src={game.header_image}
-              alt={game.name}
-              fill
-              className="object-cover"
-              unoptimized
-            />
-             <div className="absolute inset-0 bg-linear-to-t from-black/60 to-transparent" />
-          </div>
+        {/* Mute/Unmute Button */}
+        {videoUrl && isVideoReady && !videoError && (
+            <button
+            onClick={toggleMute}
+            className="p-3 rounded-full border border-white/20 bg-black/30 backdrop-blur-md text-white/80 hover:bg-white/10 hover:text-white transition-all group"
+            aria-label={isMuted ? "Unmute" : "Mute"}
+            >
+            {isMuted ? (
+                <VolumeX className="w-5 h-5 group-hover:scale-110 transition-transform" />
+            ) : (
+                <Volume2 className="w-5 h-5 group-hover:scale-110 transition-transform" />
+            )}
+            </button>
+        )}
+      </div>
 
-          <div className="space-y-6">
+      <div className="container mx-auto px-4 pb-12 relative z-10">
+        <div className="max-w-4xl space-y-4">
+            {/* Title Block */}
             <div>
-              <h1 className="text-5xl md:text-7xl font-display font-black text-white tracking-tight uppercase drop-shadow-[0_0_15px_rgba(255,255,255,0.3)]">
+              <div className="flex flex-wrap gap-2 mb-4">
+                 {game.genres?.map((genre) => (
+                   <span key={genre.id} className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-neon-cyan border border-neon-cyan/20 bg-neon-cyan/5 rounded backdrop-blur-sm">
+                     {genre.description}
+                   </span>
+                 )).slice(0, 3)}
+              </div>
+              <h1 className="text-5xl md:text-7xl lg:text-8xl font-display font-black text-white tracking-tighter uppercase drop-shadow-[0_4px_24px_rgba(0,0,0,0.5)] leading-[0.9]">
                 {game.name}
               </h1>
-              <p className="mt-2 text-xl text-white/80 max-w-2xl font-light leading-relaxed">
-                {game.short_description}
-              </p>
             </div>
+            
+             <div className="flex items-center gap-6">
+                 {game.metacritic && (
+                    <div className="flex items-center gap-2 bg-black/40 backdrop-blur-md border border-white/10 rounded-lg px-3 py-1.5">
+                        <span className={cn("text-2xl font-bold font-display", 
+                            game.metacritic.score >= 80 ? "text-neon-cyan" : 
+                            game.metacritic.score >= 60 ? "text-yellow-400" : "text-red-500"
+                        )}>
+                            {game.metacritic.score}
+                        </span>
+                        <div className="flex flex-col leading-none">
+                            <span className="text-[10px] text-white/40 font-mono uppercase">Metascore</span>
+                            <span className="text-[10px] text-white/60 font-bold">Critic Rating</span>
+                        </div>
+                    </div>
+                 )}
+                 
+                 <div className="h-8 w-px bg-white/10" />
 
-            <div className="flex flex-wrap gap-4 items-center">
-              {game.metacritic && (
-                <div className="inline-flex items-center gap-2 clip-slant-right bg-black/40 border border-white/10 px-3 py-1.5">
-                    <span className={cn("text-xl font-bold font-display", 
-                        game.metacritic.score >= 80 ? "text-neon-cyan" : 
-                        game.metacritic.score >= 60 ? "text-yellow-400" : "text-red-500"
-                    )}>
-                        {game.metacritic.score}
-                    </span>
-                    <span className="text-xs text-white/40 font-mono uppercase">Metascore</span>
+                 <div className="flex gap-4 text-xs font-mono uppercase tracking-widest text-white/60">
+                    <div className="flex items-center gap-2">
+                        <Calendar className="w-4 h-4 text-neon-cyan" />
+                        {game.release_date.date}
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Building2 className="w-4 h-4 text-neon-cyan" />
+                        {game.developers[0]}
+                    </div>
                 </div>
-              )}
-              
-              <div className="flex flex-wrap gap-2">
-                {game.genres?.map((genre) => (
-                  <span key={genre.id} className="px-3 py-1 text-xs font-mono uppercase tracking-wider text-neon-magenta border border-neon-magenta/30 bg-neon-magenta/5 clip-slant-right">
-                    {genre.description}
-                  </span>
-                ))}
-              </div>
             </div>
-
-            <div className="flex flex-wrap gap-6 text-xs font-mono uppercase tracking-widest text-white/60 pt-4 border-t border-white/10">
-                <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-neon-cyan" />
-                    {game.release_date.date}
-                </div>
-                <div className="flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-neon-cyan" />
-                    {game.developers.join(", ")}
-                </div>
-                {game.website && (
-                    <a href={game.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-white transition-colors">
-                        <Globe className="w-4 h-4 text-neon-cyan" />
-                        Website
-                    </a>
-                )}
-            </div>
-          </div>
         </div>
       </div>
     </div>
