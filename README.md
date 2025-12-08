@@ -16,6 +16,20 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Environment Variables
+
+Create a `.env.local` file with the following variables:
+
+```bash
+# Turso Database (required for recent searches feature)
+TURSO_DATABASE_URL=libsql://your-database.turso.io
+TURSO_AUTH_TOKEN=your_turso_auth_token
+```
+
+You can get Turso credentials from the [Turso Dashboard](https://turso.tech/app).
+
+> **Note:** Steam API credentials (API Key and Access Token) are stored securely in HTTP-only cookies via the Profile settings page, not in environment variables.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

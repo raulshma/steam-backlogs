@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@base-ui-components/react": "1.0.0-rc.0",
+    "@libsql/client": "^0.15.15",
     "clsx": "^2.1.1",
     "framer-motion": "^12.23.25",
     "hls.js": "^1.6.15",

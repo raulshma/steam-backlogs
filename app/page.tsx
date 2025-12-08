@@ -6,11 +6,14 @@ import { useRouter } from "next/navigation";
 import { Settings, AlertCircle } from "lucide-react";
 import { SteamInput } from "@/components/SteamInput";
 import { Background } from "@/components/Background";
+import { RecentSearches } from "@/components/RecentSearches";
+import { saveRecentSearch, getRecentSearches, type RecentSearch } from "@/app/actions";
 
 export default function Home() {
   const router = useRouter();
   const [hasCredentials, setHasCredentials] = React.useState(true);
   const [isCheckingCredentials, setIsCheckingCredentials] = React.useState(true);
+  const [recentSearches, setRecentSearches] = React.useState<RecentSearch[]>([]);
 
   React.useEffect(() => {
     // Check if credentials are stored
@@ -31,10 +34,28 @@ export default function Home() {
     checkCredentials();
   }, []);
 
-  const handleSteamSubmit = (value: string) => {
+  // Fetch recent searches
+  React.useEffect(() => {
+    const fetchRecentSearches = async () => {
+      try {
+        const searches = await getRecentSearches();
+        setRecentSearches(searches);
+      } catch (error) {
+        console.error("Failed to fetch recent searches:", error);
+      }
+    };
+
+    fetchRecentSearches();
+  }, []);
+
+  const handleSteamSubmit = async (value: string) => {
     if (!hasCredentials) return;
     
     console.log("Steam ID/URL submitted:", value);
+    
+    // Save the search to recent searches
+    await saveRecentSearch(value);
+    
     // Extract ID if it's a URL (basic extraction)
     let id = value;
     if (value.includes("/profiles/")) {
@@ -140,6 +161,9 @@ export default function Home() {
             disabledMessage={!hasCredentials ? "Configure your Steam API credentials first" : undefined}
           />
         </motion.div>
+
+        {/* Recent Searches */}
+        {hasCredentials && <RecentSearches searches={recentSearches} />}
       </div>
 
       {/* Footer Status */}

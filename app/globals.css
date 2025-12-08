@@ -103,3 +103,40 @@ body {
   background-position: 0 0, 0 0, 40px 70px, 40px 70px;
 }
 
+/* View Transitions for Next.js */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.3s;
+  animation-timing-function: ease-out;
+}
+
+/* 
+ * View transition group handles the position/size morphing animation.
+ * When two elements share the same view-transition-name, the browser
+ * automatically animates between their positions and sizes.
+ */
+::view-transition-group(*) {
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* 
+ * Old and new pseudo-elements handle the crossfade between snapshots.
+ * Setting mix-blend-mode: normal prevents blending artifacts.
+ * The height: 100% and overflow: clip prevent content from overflowing during morph.
+ */
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  height: 100%;
+  overflow: clip;
+  mix-blend-mode: normal;
+}
+
+/* Elements with view-transition-name need layout containment for proper animation */
+[style*="view-transition-name"] {
+  contain: layout;
+  will-change: transform;
+}
+
