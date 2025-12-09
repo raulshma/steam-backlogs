@@ -10,6 +10,7 @@ import { Clock, Gamepad2, Flame, Sparkles, ArrowUpAZ, TimerReset, ListFilter, Ex
 import { cn } from "@/lib/utils";
 import { type OwnedGame, type PlayerSummary, type ProfileItemsEquipped } from "@/lib/steam-client";
 import { refreshSteamData, getGamePrices } from "@/app/actions";
+import { GameRecommendations } from "@/components/GameRecommendations";
 
 interface ProfileGamesProps {
   player: PlayerSummary;
@@ -338,6 +339,7 @@ export function ProfileGames({ player, games, steamId, profileItems }: ProfileGa
                 <RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />
                 {isRefreshing ? "Refreshing..." : "Force Refresh"}
               </button>
+              <GameRecommendations steamId={steamId} />
             </div>
           </div>
         </div>

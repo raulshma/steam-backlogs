@@ -12,37 +12,43 @@ const COOKIE_OPTIONS = {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { apiKey, accessToken } = body;
+    const { apiKey, accessToken, aiModel, aiApiKey } = body;
 
-    // Validate inputs
-    if (!apiKey || typeof apiKey !== "string") {
-      return NextResponse.json(
-        { error: "Invalid API key" },
-        { status: 400 }
-      );
+    // Validate inputs if provided (partial updates allowed)
+    if (apiKey !== undefined) {
+      if (typeof apiKey !== "string" || apiKey.length === 0) {
+        return NextResponse.json(
+          { error: "Invalid API key" },
+          { status: 400 }
+        );
+      }
     }
 
-    if (!accessToken || typeof accessToken !== "string") {
-      return NextResponse.json(
-        { error: "Invalid access token" },
-        { status: 400 }
-      );
-    }
-
-    // Validate length
-    if (apiKey.length < 0 || accessToken.length < 0) {
-      return NextResponse.json(
-        { error: "Credentials are too short" },
-        { status: 400 }
-      );
+    if (accessToken !== undefined) {
+      if (typeof accessToken !== "string" || accessToken.length === 0) {
+        return NextResponse.json(
+          { error: "Invalid access token" },
+          { status: 400 }
+        );
+      }
     }
 
     // Get cookies
     const cookieStore = await cookies();
 
-    // Set HTTP-only cookies
-    cookieStore.set("steam_api_key", apiKey, COOKIE_OPTIONS);
-    cookieStore.set("steam_access_token", accessToken, COOKIE_OPTIONS);
+    // Update only provided credentials (partial updates)
+    if (apiKey !== undefined) {
+      cookieStore.set("steam_api_key", apiKey, COOKIE_OPTIONS);
+    }
+    if (accessToken !== undefined) {
+      cookieStore.set("steam_access_token", accessToken, COOKIE_OPTIONS);
+    }
+    if (aiModel !== undefined && typeof aiModel === "string") {
+      cookieStore.set("ai_model", aiModel, COOKIE_OPTIONS);
+    }
+    if (aiApiKey !== undefined && typeof aiApiKey === "string") {
+      cookieStore.set("ai_api_key", aiApiKey, COOKIE_OPTIONS);
+    }
 
     return NextResponse.json(
       { success: true, message: "Credentials saved successfully" },
@@ -62,6 +68,8 @@ export async function GET() {
     const cookieStore = await cookies();
     const apiKey = cookieStore.get("steam_api_key")?.value;
     const accessToken = cookieStore.get("steam_access_token")?.value;
+    const aiModel = cookieStore.get("ai_model")?.value;
+    const aiApiKey = cookieStore.get("ai_api_key")?.value;
 
     // Return masked versions for display
     const maskCredential = (credential: string) => {
@@ -73,6 +81,9 @@ export async function GET() {
       hasCredentials: !!(apiKey && accessToken),
       apiKey: apiKey ? maskCredential(apiKey) : null,
       accessToken: accessToken ? maskCredential(accessToken) : null,
+      hasAiCredentials: !!(aiModel && aiApiKey),
+      aiModel: aiModel || null,
+      aiApiKey: aiApiKey ? maskCredential(aiApiKey) : null,
     });
   } catch (error) {
     console.error("Error retrieving credentials:", error);
@@ -90,6 +101,8 @@ export async function DELETE() {
     // Delete cookies by setting maxAge to 0
     cookieStore.set("steam_api_key", "", { ...COOKIE_OPTIONS, maxAge: 0 });
     cookieStore.set("steam_access_token", "", { ...COOKIE_OPTIONS, maxAge: 0 });
+    cookieStore.set("ai_model", "", { ...COOKIE_OPTIONS, maxAge: 0 });
+    cookieStore.set("ai_api_key", "", { ...COOKIE_OPTIONS, maxAge: 0 });
 
     return NextResponse.json(
       { success: true, message: "Credentials cleared successfully" },

@@ -32,5 +32,35 @@ export async function initializeDatabase() {
     )
   `);
 
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS ai_request_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      model_name TEXT NOT NULL,
+      request_timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+      response_time_ms INTEGER,
+      input_tokens INTEGER,
+      output_tokens INTEGER,
+      total_tokens INTEGER,
+      success BOOLEAN DEFAULT 1,
+      error_type TEXT
+    )
+  `);
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS game_recommendations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      steam_id TEXT NOT NULL,
+      recommendations TEXT NOT NULL,
+      generated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      model_name TEXT,
+      input_tokens INTEGER,
+      output_tokens INTEGER,
+      total_tokens INTEGER,
+      generation_count INTEGER DEFAULT 1,
+      week_start_date TEXT,
+      UNIQUE(steam_id)
+    )
+  `);
+
   return db;
 }
