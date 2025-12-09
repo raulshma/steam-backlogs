@@ -98,6 +98,88 @@ export async function getGamePrices(appIds: number[]): Promise<Record<number, st
   }
 }
 
+export interface GamePriceData {
+  appid: number;
+  priceCents: number; // Price in cents (e.g., 1999 = $19.99)
+  currency: string;
+  formatted: string;
+  isFree: boolean;
+}
+
+export async function getGamePricesNumeric(
+  appIds: number[]
+): Promise<Record<number, GamePriceData>> {
+  if (appIds.length === 0) return {};
+
+  try {
+    const results: Record<number, GamePriceData> = {};
+    
+    // Batch in chunks of 10 to avoid rate limiting
+    const CHUNK_SIZE = 10;
+    const chunks: number[][] = [];
+    for (let i = 0; i < appIds.length; i += CHUNK_SIZE) {
+      chunks.push(appIds.slice(i, i + CHUNK_SIZE));
+    }
+
+    // Limit to first 5 chunks (50 games) per request
+    const chunksToProcess = chunks.slice(0, 5);
+
+    for (const chunk of chunksToProcess) {
+      const promises = chunk.map(async (appId) => {
+        try {
+          const url = `https://store.steampowered.com/api/appdetails?appids=${appId}&filters=price_overview,basic`;
+          const res = await fetch(url, { next: { revalidate: 86400 } }); // Cache for 24 hours
+          if (!res.ok) return null;
+
+          const data = await res.json();
+          if (!data[appId] || !data[appId].success) return null;
+
+          const gameData = data[appId].data;
+          
+          if (gameData.is_free) {
+            return {
+              appid: appId,
+              priceCents: 0,
+              currency: "USD",
+              formatted: "Free",
+              isFree: true,
+            };
+          }
+          
+          if (gameData.price_overview) {
+            return {
+              appid: appId,
+              priceCents: gameData.price_overview.final, // Already in cents
+              currency: gameData.price_overview.currency,
+              formatted: gameData.price_overview.final_formatted,
+              isFree: false,
+            };
+          }
+          
+          return null;
+        } catch {
+          return null;
+        }
+      });
+
+      const chunkResults = await Promise.all(promises);
+      for (const priceData of chunkResults) {
+        if (priceData) {
+          results[priceData.appid] = priceData;
+        }
+      }
+
+      // Small delay between chunks
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+
+    return results;
+  } catch (error) {
+    console.error("Failed to fetch numeric prices:", error);
+    return {};
+  }
+}
+
 export async function logAIRequest(params: {
   modelName: string;
   responseTimeMs: number;
@@ -356,3 +438,261 @@ export async function getLatestRecommendations(): Promise<{
     return null;
   }
 }
+
+export interface GameGenreData {
+  appid: number;
+  name: string;
+  genres: string[];
+  categories: string[];
+  isFree: boolean;
+}
+
+export async function getGameGenres(
+  appIds: number[]
+): Promise<Record<number, GameGenreData>> {
+  if (appIds.length === 0) return {};
+
+  try {
+    const db = await initializeDatabase();
+    const results: Record<number, GameGenreData> = {};
+
+    // First, check cache for existing data
+    const placeholders = appIds.map(() => "?").join(",");
+    const cachedResult = await db.execute({
+      sql: `SELECT appid, name, genres, categories, is_free FROM game_genres WHERE appid IN (${placeholders})`,
+      args: appIds,
+    });
+
+    const cachedAppIds = new Set<number>();
+    for (const row of cachedResult.rows) {
+      const appid = row.appid as number;
+      cachedAppIds.add(appid);
+      results[appid] = {
+        appid,
+        name: row.name as string,
+        genres: JSON.parse((row.genres as string) || "[]"),
+        categories: JSON.parse((row.categories as string) || "[]"),
+        isFree: Boolean(row.is_free),
+      };
+    }
+
+    // Find which appIds need to be fetched
+    const uncachedAppIds = appIds.filter((id) => !cachedAppIds.has(id));
+
+    if (uncachedAppIds.length === 0) {
+      return results;
+    }
+
+    // Fetch uncached games in chunks (Steam API limits)
+    // Using smaller chunks to avoid rate limiting
+    const CHUNK_SIZE = 10;
+    const chunks: number[][] = [];
+    for (let i = 0; i < uncachedAppIds.length; i += CHUNK_SIZE) {
+      chunks.push(uncachedAppIds.slice(i, i + CHUNK_SIZE));
+    }
+
+    // Limit to first 5 chunks (50 games) per request to avoid timeout
+    const chunksToProcess = chunks.slice(0, 5);
+
+    for (const chunk of chunksToProcess) {
+      // Fetch each game individually (Steam API doesn't support batch for full details)
+      const promises = chunk.map(async (appId) => {
+        try {
+          const url = `https://store.steampowered.com/api/appdetails?appids=${appId}&filters=genres,categories,basic`;
+          const res = await fetch(url, { next: { revalidate: 86400 * 7 } }); // Cache for 7 days
+          if (!res.ok) return null;
+
+          const data = await res.json();
+          if (!data[appId] || !data[appId].success) return null;
+
+          const gameData = data[appId].data;
+          const genreData: GameGenreData = {
+            appid: appId,
+            name: gameData.name || "",
+            genres: (gameData.genres || []).map((g: { description: string }) => g.description),
+            categories: (gameData.categories || []).map((c: { description: string }) => c.description),
+            isFree: gameData.is_free || false,
+          };
+
+          // Cache in database
+          await db.execute({
+            sql: `INSERT OR REPLACE INTO game_genres (appid, name, genres, categories, is_free, fetched_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+            args: [
+              appId,
+              genreData.name,
+              JSON.stringify(genreData.genres),
+              JSON.stringify(genreData.categories),
+              genreData.isFree ? 1 : 0,
+            ],
+          });
+
+          return genreData;
+        } catch {
+          return null;
+        }
+      });
+
+      const chunkResults = await Promise.all(promises);
+      for (const genreData of chunkResults) {
+        if (genreData) {
+          results[genreData.appid] = genreData;
+        }
+      }
+
+      // Small delay between chunks to avoid rate limiting
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+
+    return results;
+  } catch (error) {
+    console.error("Failed to fetch game genres:", error);
+    return {};
+  }
+}
+
+export interface AchievementData {
+  appid: number;
+  gameName: string;
+  totalAchievements: number;
+  unlockedAchievements: number;
+  completionPercent: number;
+}
+
+export async function getAchievementStats(params: {
+  steamId: string;
+  appIds: number[];
+  apiKey: string;
+}): Promise<Record<number, AchievementData>> {
+  const { steamId, appIds, apiKey } = params;
+  
+  if (appIds.length === 0 || !apiKey) return {};
+
+  try {
+    const db = await initializeDatabase();
+    const results: Record<number, AchievementData> = {};
+    
+    // Check cache first (data less than 24 hours old)
+    const placeholders = appIds.map(() => "?").join(",");
+    const cachedResult = await db.execute({
+      sql: `SELECT appid, game_name, total_achievements, unlocked_achievements, fetched_at 
+            FROM achievement_cache 
+            WHERE steam_id = ? AND appid IN (${placeholders})
+            AND datetime(fetched_at) > datetime('now', '-24 hours')`,
+      args: [steamId, ...appIds],
+    });
+
+    const cachedAppIds = new Set<number>();
+    for (const row of cachedResult.rows) {
+      const appid = row.appid as number;
+      const total = row.total_achievements as number;
+      const unlocked = row.unlocked_achievements as number;
+      cachedAppIds.add(appid);
+      results[appid] = {
+        appid,
+        gameName: row.game_name as string,
+        totalAchievements: total,
+        unlockedAchievements: unlocked,
+        completionPercent: total > 0 ? Math.round((unlocked / total) * 100) : 0,
+      };
+    }
+
+    // Find which appIds need to be fetched
+    const uncachedAppIds = appIds.filter((id) => !cachedAppIds.has(id));
+
+    if (uncachedAppIds.length === 0) {
+      return results;
+    }
+
+    // Fetch uncached games in chunks (rate limited)
+    const CHUNK_SIZE = 10;
+    const MAX_CHUNKS = 3; // Max 30 games per call
+    const chunks: number[][] = [];
+    for (let i = 0; i < uncachedAppIds.length; i += CHUNK_SIZE) {
+      chunks.push(uncachedAppIds.slice(i, i + CHUNK_SIZE));
+    }
+
+    const chunksToProcess = chunks.slice(0, MAX_CHUNKS);
+
+    for (const chunk of chunksToProcess) {
+      const promises = chunk.map(async (appId) => {
+        try {
+          // Fetch user stats (achievements)
+          const statsUrl = `https://api.steampowered.com/ISteamUserStats/GetUserStatsForGame/v2/?appid=${appId}&key=${apiKey}&steamid=${steamId}`;
+          const schemaUrl = `https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/?key=${apiKey}&appid=${appId}`;
+          
+          const [statsRes, schemaRes] = await Promise.all([
+            fetch(statsUrl, { next: { revalidate: 86400 } }),
+            fetch(schemaUrl, { next: { revalidate: 86400 * 7 } }), // Schema rarely changes
+          ]);
+
+          // Game may not have achievements or user may not own it
+          if (!statsRes.ok && !schemaRes.ok) return null;
+
+          let gameName = "";
+          let totalAchievements = 0;
+          let unlockedAchievements = 0;
+
+          // Parse schema for total achievement count
+          if (schemaRes.ok) {
+            const schemaData = await schemaRes.json();
+            if (schemaData.game?.availableGameStats?.achievements) {
+              totalAchievements = schemaData.game.availableGameStats.achievements.length;
+              gameName = schemaData.game.gameName || "";
+            }
+          }
+
+          // Parse user stats for unlocked achievements
+          if (statsRes.ok) {
+            const statsData = await statsRes.json();
+            if (statsData.playerstats?.achievements) {
+              unlockedAchievements = statsData.playerstats.achievements.filter(
+                (a: { achieved: number }) => a.achieved === 1
+              ).length;
+              if (!gameName) gameName = statsData.playerstats.gameName || "";
+            }
+          }
+
+          // Only return if game has achievements
+          if (totalAchievements === 0) return null;
+
+          const achievementData: AchievementData = {
+            appid: appId,
+            gameName,
+            totalAchievements,
+            unlockedAchievements,
+            completionPercent: Math.round((unlockedAchievements / totalAchievements) * 100),
+          };
+
+          // Cache in database
+          await db.execute({
+            sql: `INSERT OR REPLACE INTO achievement_cache 
+                  (steam_id, appid, game_name, total_achievements, unlocked_achievements, fetched_at) 
+                  VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+            args: [steamId, appId, gameName, totalAchievements, unlockedAchievements],
+          });
+
+          return achievementData;
+        } catch {
+          // Silently skip games that fail (may not have achievements)
+          return null;
+        }
+      });
+
+      const chunkResults = await Promise.all(promises);
+      for (const data of chunkResults) {
+        if (data) {
+          results[data.appid] = data;
+        }
+      }
+
+      // Delay between chunks to avoid rate limiting
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+
+    return results;
+  } catch (error) {
+    console.error("Failed to fetch achievement stats:", error);
+    return {};
+  }
+}
+

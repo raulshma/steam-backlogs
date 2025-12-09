@@ -14,10 +14,19 @@ interface MoviePlayerProps {
   thumbnail: string;
 }
 
+// Helper function to format time as MM:SS
+function formatTime(seconds: number): string {
+  if (isNaN(seconds) || !isFinite(seconds)) return "0:00";
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
 export function MoviePlayer({ appid, movieId, src, name, thumbnail }: MoviePlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const closeLinkRef = useRef<HTMLAnchorElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(() => {
     // Load mute state from localStorage, default to true if not set
@@ -28,6 +37,9 @@ export function MoviePlayer({ appid, movieId, src, name, thumbnail }: MoviePlaye
     return true;
   });
   const [showControls, setShowControls] = useState(true);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isSeeking, setIsSeeking] = useState(false);
 
   const gameUrl = `/game/${appid}`;
 
@@ -69,6 +81,21 @@ export function MoviePlayer({ appid, movieId, src, name, thumbnail }: MoviePlaye
           });
         });
 
+        // Capture duration when HLS level is loaded
+        hls.on(Hls.Events.LEVEL_LOADED, (_, data) => {
+          if (data.details.totalduration) {
+            setDuration(data.details.totalduration);
+          }
+        });
+
+        // Also listen for durationchange on video element as fallback
+        const handleDurationChange = () => {
+          if (video.duration && isFinite(video.duration)) {
+            setDuration(video.duration);
+          }
+        };
+        video.addEventListener('durationchange', handleDurationChange);
+
         hls.on(Hls.Events.ERROR, (event, data) => {
           console.error('HLS error:', data);
           if (data.fatal) {
@@ -90,6 +117,7 @@ export function MoviePlayer({ appid, movieId, src, name, thumbnail }: MoviePlaye
         });
 
         return () => {
+          video.removeEventListener('durationchange', handleDurationChange);
           hls.destroy();
         };
       }
@@ -117,6 +145,47 @@ export function MoviePlayer({ appid, movieId, src, name, thumbnail }: MoviePlaye
     }
   }, []);
 
+  // Handle seeking via progress bar click
+  const handleSeek = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (!progressRef.current || !videoRef.current || !duration) return;
+    
+    const rect = progressRef.current.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const percentage = Math.max(0, Math.min(1, clickX / rect.width));
+    const newTime = percentage * duration;
+    
+    videoRef.current.currentTime = newTime;
+    setCurrentTime(newTime);
+  }, [duration]);
+
+  // Handle seeking via drag
+  const handleSeekStart = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    setIsSeeking(true);
+    handleSeek(e);
+  }, [handleSeek]);
+
+  const handleSeekMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (isSeeking) {
+      handleSeek(e);
+    }
+  }, [isSeeking, handleSeek]);
+
+  const handleSeekEnd = useCallback(() => {
+    setIsSeeking(false);
+  }, []);
+
+  // Global mouse up handler for drag seeking
+  useEffect(() => {
+    const handleMouseUp = () => {
+      if (isSeeking) {
+        setIsSeeking(false);
+      }
+    };
+
+    window.addEventListener("mouseup", handleMouseUp);
+    return () => window.removeEventListener("mouseup", handleMouseUp);
+  }, [isSeeking]);
+
   useEffect(() => {
     let timeout: NodeJS.Timeout;
     const handleMouseMove = () => {
@@ -142,12 +211,26 @@ export function MoviePlayer({ appid, movieId, src, name, thumbnail }: MoviePlaye
         togglePlay();
       } else if (e.key === "m") {
         setIsMuted((m) => !m);
+      } else if (e.key === "ArrowLeft") {
+        // Seek backward 5 seconds
+        if (videoRef.current) {
+          const newTime = Math.max(0, videoRef.current.currentTime - 5);
+          videoRef.current.currentTime = newTime;
+          setCurrentTime(newTime);
+        }
+      } else if (e.key === "ArrowRight") {
+        // Seek forward 5 seconds
+        if (videoRef.current) {
+          const newTime = Math.min(duration, videoRef.current.currentTime + 5);
+          videoRef.current.currentTime = newTime;
+          setCurrentTime(newTime);
+        }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [togglePlay]);
+  }, [togglePlay, duration]);
 
   // Persist mute state to localStorage
   useEffect(() => {
@@ -190,6 +273,16 @@ export function MoviePlayer({ appid, movieId, src, name, thumbnail }: MoviePlaye
             onLoadedData={() => {
               console.log("Video loaded successfully:", src);
             }}
+            onTimeUpdate={() => {
+              if (videoRef.current && !isSeeking) {
+                setCurrentTime(videoRef.current.currentTime);
+              }
+            }}
+            onLoadedMetadata={() => {
+              if (videoRef.current) {
+                setDuration(videoRef.current.duration);
+              }
+            }}
           />
         </div>
       </ViewTransition>
@@ -231,6 +324,35 @@ export function MoviePlayer({ appid, movieId, src, name, thumbnail }: MoviePlaye
 
         {/* Bottom Controls */}
         <div className="absolute bottom-0 left-0 right-0 p-6 bg-linear-to-t from-black/80 to-transparent pointer-events-auto">
+          {/* Seek Bar */}
+          <div className="mb-4 flex items-center gap-3">
+            <span className="text-xs text-white/60 font-mono w-12 text-right">
+              {formatTime(currentTime)}
+            </span>
+            <div
+              ref={progressRef}
+              className="flex-1 h-2 bg-white/20 rounded-full cursor-pointer relative group"
+              onMouseDown={handleSeekStart}
+              onMouseMove={handleSeekMove}
+              onMouseUp={handleSeekEnd}
+              onMouseLeave={handleSeekEnd}
+            >
+              {/* Progress fill */}
+              <div
+                className="absolute top-0 left-0 h-full bg-neon-cyan rounded-full transition-all"
+                style={{ width: duration ? `${(currentTime / duration) * 100}%` : '0%' }}
+              />
+              {/* Seek handle */}
+              <div
+                className="absolute top-1/2 -translate-y-1/2 w-4 h-4 bg-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
+                style={{ left: duration ? `calc(${(currentTime / duration) * 100}% - 8px)` : '0' }}
+              />
+            </div>
+            <span className="text-xs text-white/60 font-mono w-12">
+              {formatTime(duration)}
+            </span>
+          </div>
+
           <div className="flex items-center justify-center gap-4">
             <button
               onClick={togglePlay}
@@ -263,7 +385,7 @@ export function MoviePlayer({ appid, movieId, src, name, thumbnail }: MoviePlaye
           </div>
 
           <p className="text-center text-xs text-white/40 mt-4 font-mono">
-            Press SPACE to play/pause • M to mute • ESC to close
+            SPACE play/pause • ←→ seek ±5s • M mute • ESC close
           </p>
         </div>
       </motion.div>

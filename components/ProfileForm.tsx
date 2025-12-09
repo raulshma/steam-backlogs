@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Key, Eye, EyeOff, Save, Check, AlertCircle, Sparkles } from "lucide-react";
+import { Key, Eye, EyeOff, Save, Check, AlertCircle, Sparkles, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface ProfileFormProps {
@@ -165,6 +165,16 @@ export function ProfileForm({ onSuccess }: ProfileFormProps) {
                 <span className="flex items-center gap-2">
                   <Key className="w-4 h-4" />
                   Steam API Key
+                  <a
+                    href="https://steamcommunity.com/dev/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-normal normal-case text-white/40 hover:text-neon-cyan transition-colors flex items-center gap-1"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Get API Key
+                  </a>
                 </span>
               </label>
               <div className="relative group">
@@ -214,6 +224,16 @@ export function ProfileForm({ onSuccess }: ProfileFormProps) {
                 <span className="flex items-center gap-2">
                   <Key className="w-4 h-4" />
                   Steam Access Token
+                  <a
+                    href="https://store.steampowered.com/pointssummary/ajaxgetasyncconfig"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-normal normal-case text-white/40 hover:text-neon-magenta transition-colors flex items-center gap-1"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Get Token
+                  </a>
                 </span>
               </label>
               <div className="relative group">
@@ -311,6 +331,16 @@ export function ProfileForm({ onSuccess }: ProfileFormProps) {
                 <span className="flex items-center gap-2">
                   <Key className="w-4 h-4" />
                   OpenRouter API Key
+                  <a
+                    href="https://openrouter.ai/settings/keys"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-normal normal-case text-white/40 hover:text-neon-magenta transition-colors flex items-center gap-1"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Get API Key
+                  </a>
                 </span>
               </label>
               <div className="relative group">

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ViewTransitionLink } from "@/components/ViewTransitionLink";
 import { motion, AnimatePresence } from "framer-motion";
-import { Clock, Gamepad2, Flame, Sparkles, ArrowUpAZ, TimerReset, ListFilter, ExternalLink, RefreshCw, LayoutGrid, Rows, Tag, ChevronLeft, ChevronRight } from "lucide-react";
+import { Clock, Gamepad2, Flame, Sparkles, ArrowUpAZ, TimerReset, ListFilter, ExternalLink, RefreshCw, LayoutGrid, Rows, Tag, ChevronLeft, ChevronRight, BarChart3, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { type OwnedGame, type PlayerSummary, type ProfileItemsEquipped } from "@/lib/steam-client";
 import { refreshSteamData, getGamePrices } from "@/app/actions";
@@ -340,6 +340,13 @@ export function ProfileGames({ player, games, steamId, profileItems }: ProfileGa
                 {isRefreshing ? "Refreshing..." : "Force Refresh"}
               </button>
               <GameRecommendations steamId={steamId} />
+              <Link
+                href={`/profile/${steamId}/card`}
+                className="inline-flex items-center gap-2 clip-slant-right border border-purple-500/40 bg-black/40 hover:bg-purple-500/10 px-4 py-1.5 text-xs font-display uppercase tracking-[0.2em] text-purple-400 hover:text-white hover:border-purple-500 transition-all group"
+              >
+                <Share2 className="w-3.5 h-3.5 group-hover:text-purple-300 transition-colors" />
+                Embed Card
+              </Link>
             </div>
           </div>
         </div>
@@ -369,6 +376,30 @@ export function ProfileGames({ player, games, steamId, profileItems }: ProfileGa
           description="Recent engagement"
         />
       </div>
+
+      {/* Analytics Link */}
+      <Link
+        href={`/profile/${steamId}/analytics`}
+        className="group relative overflow-hidden border border-white/10 bg-panel-bg/60 backdrop-blur-xl p-4 hover:border-neon-cyan/50 transition-all"
+      >
+        <div className="absolute inset-0 bg-linear-to-r from-neon-cyan/5 via-transparent to-neon-magenta/5 opacity-0 group-hover:opacity-100 transition-opacity" />
+        <div className="relative flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center border border-neon-cyan/30 bg-black/40 text-neon-cyan">
+              <BarChart3 className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-display font-bold uppercase tracking-[0.15em] text-white">
+                Library Analytics
+              </h3>
+              <p className="text-xs text-white/50 font-mono">
+                View detailed stats, charts, and insights about your gaming library
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-5 h-5 text-white/40 group-hover:text-neon-cyan group-hover:translate-x-1 transition-all" />
+        </div>
+      </Link>
 
       {/* Controls */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between sticky top-4 z-40 bg-black/80 backdrop-blur-xl p-4 clip-chamfer border-b-2 border-neon-cyan/20 shadow-2xl">

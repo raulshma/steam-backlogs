@@ -62,5 +62,31 @@ export async function initializeDatabase() {
     )
   `);
 
+  // Cache for game genres/categories from Steam Store API
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS game_genres (
+      appid INTEGER PRIMARY KEY,
+      name TEXT,
+      genres TEXT,
+      categories TEXT,
+      is_free BOOLEAN DEFAULT 0,
+      fetched_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  // Cache for user achievement data
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS achievement_cache (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      steam_id TEXT NOT NULL,
+      appid INTEGER NOT NULL,
+      game_name TEXT,
+      total_achievements INTEGER DEFAULT 0,
+      unlocked_achievements INTEGER DEFAULT 0,
+      fetched_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(steam_id, appid)
+    )
+  `);
+
   return db;
 }

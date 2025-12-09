@@ -1,0 +1,118 @@
+"use client";
+
+import * as React from "react";
+import { Gamepad, Clock, Calendar, Hash } from "lucide-react";
+
+interface GamingCardProps {
+  username: string;
+  avatarUrl?: string; // We might not have this unless we fetch it or pass it
+  steamId: string;
+  gamerType: string;
+  totalHours: number;
+  totalGames: number;
+  accountAge: number;
+  topGames: { name: string; appid: number; playtime: number }[];
+  favoriteGenre: string;
+}
+
+export function GamingCard({
+  username,
+  // avatarUrl, // Optional for now
+  steamId,
+  gamerType,
+  totalHours,
+  totalGames,
+  accountAge,
+  topGames,
+  favoriteGenre,
+}: GamingCardProps) {
+  return (
+    <div className="relative group">
+      {/* Glow effect */}
+      <div className="absolute -inset-0.5 bg-gradient-to-r from-neon-cyan via-purple-500 to-neon-magenta rounded-xl opacity-75 blur-lg group-hover:opacity-100 transition duration-1000 group-hover:duration-200"></div>
+      
+      {/* Card Content */}
+      <div className="relative w-full max-w-md bg-black border border-white/10 rounded-xl overflow-hidden p-6 clip-slant-right">
+        {/* Holographic overlay */}
+        <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-10 pointer-events-none"></div>
+        <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none"></div>
+
+        {/* Header */}
+        <div className="flex justify-between items-start mb-6">
+          <div>
+            <h2 className="text-2xl font-display font-black text-white tracking-wider uppercase mb-1">
+              {username}
+            </h2>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-mono text-white/50 bg-white/10 px-2 py-0.5 rounded">
+                STEAM ID: {steamId.slice(0, 8)}...
+              </span>
+            </div>
+          </div>
+          <div className="text-right">
+            <span className="block text-xs font-mono text-neon-cyan uppercase tracking-widest mb-1">
+              Class
+            </span>
+            <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-neon-cyan to-neon-magenta">
+              {gamerType}
+            </span>
+          </div>
+        </div>
+
+        {/* Main Stats */}
+        <div className="grid grid-cols-2 gap-4 mb-6">
+          <div className="p-3 bg-white/5 border border-white/10 rounded-lg">
+            <div className="flex items-center gap-2 text-white/60 mb-1">
+              <Clock className="w-3 h-3" />
+              <span className="text-[10px] uppercase tracking-wider">Playtime</span>
+            </div>
+            <p className="text-xl font-mono text-white font-bold">{Math.round(totalHours).toLocaleString()}h</p>
+          </div>
+          <div className="p-3 bg-white/5 border border-white/10 rounded-lg">
+            <div className="flex items-center gap-2 text-white/60 mb-1">
+              <Hash className="w-3 h-3" />
+              <span className="text-[10px] uppercase tracking-wider">Games</span>
+            </div>
+            <p className="text-xl font-mono text-white font-bold">{totalGames}</p>
+          </div>
+          <div className="p-3 bg-white/5 border border-white/10 rounded-lg">
+            <div className="flex items-center gap-2 text-white/60 mb-1">
+              <Calendar className="w-3 h-3" />
+              <span className="text-[10px] uppercase tracking-wider">Tenure</span>
+            </div>
+            <p className="text-xl font-mono text-white font-bold">{accountAge} Years</p>
+          </div>
+          <div className="p-3 bg-white/5 border border-white/10 rounded-lg">
+            <div className="flex items-center gap-2 text-white/60 mb-1">
+              <Gamepad className="w-3 h-3" />
+              <span className="text-[10px] uppercase tracking-wider">Top Genre</span>
+            </div>
+            <p className="text-sm font-mono text-neon-cyan truncate">{favoriteGenre}</p>
+          </div>
+        </div>
+
+        {/* Top Games */}
+        <div>
+          <p className="text-[10px] uppercase tracking-widest text-white/40 mb-3">Most Played</p>
+          <div className="space-y-2">
+            {topGames.slice(0, 3).map((game, i) => (
+              <div key={game.appid} className="flex justify-between items-center text-sm">
+                <span className="text-white/80 truncate max-w-[200px] flex items-center gap-2">
+                  <span className="text-xs text-neon-magenta font-mono">{i + 1}</span>
+                  {game.name}
+                </span>
+                <span className="text-white/40 font-mono text-xs">{Math.round(game.playtime)}h</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="mt-6 pt-4 border-t border-white/10 flex justify-between items-center">
+          <span className="text-[10px] text-white/30 font-mono">GENERATED BY STEAM BACKLOGS</span>
+          <div className="h-1 w-16 bg-gradient-to-r from-neon-cyan to-neon-magenta rounded-full"></div>
+        </div>
+      </div>
+    </div>
+  );
+}
