@@ -321,3 +321,38 @@ export async function canRefreshRecommendations(
   }
 }
 
+
+export async function getLatestRecommendations(): Promise<{
+  steamId: string;
+  recommendations: Array<{
+    appid: number;
+    name: string;
+    reasoning: string;
+    confidenceScore: number;
+  }>;
+  generatedAt: string;
+} | null> {
+  try {
+    const db = await initializeDatabase();
+
+    const result = await db.execute(`
+      SELECT steam_id, recommendations, generated_at
+      FROM game_recommendations
+      ORDER BY generated_at DESC
+      LIMIT 1
+    `);
+
+    if (result.rows.length === 0) {
+      return null;
+    }
+
+    return {
+      steamId: result.rows[0].steam_id as string,
+      recommendations: JSON.parse(result.rows[0].recommendations as string),
+      generatedAt: result.rows[0].generated_at as string,
+    };
+  } catch (error) {
+    console.error("Failed to get latest recommendations:", error);
+    return null;
+  }
+}
