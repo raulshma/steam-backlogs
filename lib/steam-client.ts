@@ -320,3 +320,104 @@ export async function getProfileItemsEquipped(params: {
     return null;
   }
 }
+
+// --- Featured Games Types & Functions ---
+
+export type FeaturedGame = {
+  id: number;
+  type: number;
+  name: string;
+  discounted: boolean;
+  discount_percent: number;
+  original_price: number | null;
+  final_price: number | null;
+  currency: string;
+  large_capsule_image: string;
+  small_capsule_image: string;
+  header_image: string;
+  windows_available: boolean;
+  mac_available: boolean;
+  linux_available: boolean;
+  controller_support?: string;
+};
+
+export type FeaturedCategoriesResponse = {
+  top_sellers?: { id: string; name: string; items: FeaturedGame[] };
+  specials?: { id: string; name: string; items: FeaturedGame[] };
+  new_releases?: { id: string; name: string; items: FeaturedGame[] };
+  coming_soon?: { id: string; name: string; items: FeaturedGame[] };
+};
+
+// --- Wishlist Types & Functions ---
+
+export type WishlistItem = {
+  appid: number;
+  priority: number;
+  date_added: number;
+};
+
+export async function getWishlist(params: {
+  steamId: string;
+  apiKey?: string;
+}): Promise<WishlistItem[]> {
+  const { steamId, apiKey } = params;
+  if (!apiKey) {
+    console.warn("No API key provided for wishlist fetch");
+    return [];
+  }
+
+  const query = new URLSearchParams({
+    steamid: steamId,
+    key: apiKey,
+  });
+
+  const url = `${STEAM_API_BASE}/IWishlistService/GetWishlist/v1/?${query.toString()}`;
+  
+  try {
+    const res = await fetch(url, { next: { revalidate: 3600 } }); // Cache for 1 hour
+    if (!res.ok) {
+      console.error(`Wishlist API error (${res.status})`);
+      return [];
+    }
+
+    const data = await res.json();
+    return data.response?.items ?? [];
+  } catch (e) {
+    console.error("Error fetching wishlist:", e);
+    return [];
+  }
+}
+
+export async function getFeaturedGames(): Promise<FeaturedGame[]> {
+  const url = "https://store.steampowered.com/api/featuredcategories";
+  
+  try {
+    const res = await fetch(url, { next: { revalidate: 3600 } }); // Cache for 1 hour
+    if (!res.ok) return [];
+
+    const data: FeaturedCategoriesResponse = await res.json();
+    
+    // Combine top sellers and specials, prioritizing top sellers
+    const topSellers = data.top_sellers?.items || [];
+    const specials = data.specials?.items || [];
+    
+    // Create a unique list by appid, preferring top sellers order
+    const seen = new Set<number>();
+    const combined: FeaturedGame[] = [];
+    
+    for (const game of [...topSellers, ...specials]) {
+      // Skip non-game items (like Steam Deck) and duplicates
+      if (game.type === 0 && !seen.has(game.id)) {
+        seen.add(game.id);
+        combined.push(game);
+      }
+    }
+    
+    // Shuffle for variety and take top 20
+    const shuffled = combined.sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, 20);
+  } catch (e) {
+    console.error("Error fetching featured games:", e);
+    return [];
+  }
+}

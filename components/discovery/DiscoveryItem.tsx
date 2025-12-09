@@ -8,9 +8,10 @@ import type { DiscoveryGame } from "@/app/discovery/page";
 interface DiscoveryItemProps {
   game: DiscoveryGame;
   steamId: string;
+  mode?: "library" | "featured";
 }
 
-export function DiscoveryItem({ game, steamId }: DiscoveryItemProps) {
+export function DiscoveryItem({ game, steamId, mode = "library" }: DiscoveryItemProps) {
   const details = game.details;
   
   if (!details) return null;
@@ -20,6 +21,10 @@ export function DiscoveryItem({ game, steamId }: DiscoveryItemProps) {
 
   // Calculate hours played
   const hoursPlayed = Math.round(game.playtime_forever / 60);
+  
+  // Theme colors based on mode
+  const accentColor = mode === "library" ? "neon-cyan" : "neon-magenta";
+  const accentRgb = mode === "library" ? "0,255,255" : "255,0,255";
 
   return (
     <div className="h-full relative group">
@@ -36,18 +41,18 @@ export function DiscoveryItem({ game, steamId }: DiscoveryItemProps) {
         className="absolute inset-0 z-0 pointer-events-none"
         style={{
             clipPath: "polygon(0 0, 100% 0, 100% 85%, 95% 100%, 0 100%)",
-            background: "linear-gradient(45deg, transparent 0%, rgba(0,255,255,0.3) 100%)",
+            background: `linear-gradient(45deg, transparent 0%, rgba(${accentRgb},0.3) 100%)`,
             maskImage: "linear-gradient(#fff,#fff)",
             maskComposite: "exclude",
             padding: "1px" // simulates border width
         }}
       >
-        <div className="absolute inset-0 bg-linear-to-r from-transparent via-neon-cyan/50 to-purple-500/50" />
+        <div className={`absolute inset-0 bg-linear-to-r from-transparent ${mode === "library" ? "via-neon-cyan/50" : "via-neon-magenta/50"} to-purple-500/50`} />
       </div>
 
       {/* Decorative Corner Markers */}
-      <div className="absolute top-0 left-0 w-20 h-20 border-t-2 border-l-2 border-neon-cyan/50 z-20 pointer-events-none" />
-      <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-neon-cyan/50 z-20 pointer-events-none translate-x-0 translate-y-0" />
+      <div className={`absolute top-0 left-0 w-20 h-20 border-t-2 border-l-2 z-20 pointer-events-none ${mode === "library" ? "border-neon-cyan/50" : "border-neon-magenta/50"}`} />
+      <div className={`absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 z-20 pointer-events-none translate-x-0 translate-y-0 ${mode === "library" ? "border-neon-cyan/50" : "border-neon-magenta/50"}`} />
 
       {/* Background Image */}
       <div 
@@ -70,7 +75,7 @@ export function DiscoveryItem({ game, steamId }: DiscoveryItemProps) {
         {/* Left Column (30%) - Poster & Info */}
         <div className="w-[30%] p-8 flex flex-col border-r border-white/5 bg-black/20">
           {/* Tech Header */}
-          <div className="flex items-center justify-between mb-6 text-[10px] items-end font-mono text-neon-cyan/60 tracking-widest uppercase">
+          <div className={`flex items-center justify-between mb-6 text-[10px] items-end font-mono tracking-widest uppercase ${mode === "library" ? "text-neon-cyan/60" : "text-neon-magenta/60"}`}>
             <span>ID: {game.appid}</span>
             <span>STATUS: ACTIVE</span>
           </div>
@@ -100,32 +105,41 @@ export function DiscoveryItem({ game, steamId }: DiscoveryItemProps) {
             </div>
             
             {/* Price Badge - Cyberpunk */}
-            <div className="absolute -bottom-2 -right-2 z-20 bg-black/90 border border-neon-cyan px-4 py-2 flex items-center gap-2 transform skew-x-[-10deg]">
+            <div className={`absolute -bottom-2 -right-2 z-20 bg-black/90 border px-4 py-2 flex items-center gap-2 transform skew-x-[-10deg] ${mode === "library" ? "border-neon-cyan" : "border-neon-magenta"}`}>
                {details.price_overview && details.price_overview.discount_percent > 0 && (
                 <span className="text-neon-pink font-bold text-sm">
                   -{details.price_overview.discount_percent}%
                 </span>
               )}
-              <span className="text-neon-cyan font-bold text-lg tracking-wider">
+              <span className={`font-bold text-lg tracking-wider ${mode === "library" ? "text-neon-cyan" : "text-neon-magenta"}`}>
                 {details.is_free ? "FREE" : details.price_overview?.final_formatted || "N/A"}
               </span>
             </div>
           </div>
 
           {/* Title */}
-          <h1 className="text-3xl font-bold font-display text-white mb-2 line-clamp-2 uppercase tracking-tight drop-shadow-[0_0_10px_rgba(0,255,255,0.3)]">
+          <h1 className={`text-3xl font-bold font-display text-white mb-2 line-clamp-2 uppercase tracking-tight ${mode === "library" ? "drop-shadow-[0_0_10px_rgba(0,255,255,0.3)]" : "drop-shadow-[0_0_10px_rgba(255,0,255,0.3)]"}`}>
             {game.name}
           </h1>
-          <div className="h-1 w-20 bg-neon-cyan mb-6" />
+          <div className={`h-1 w-20 mb-6 ${mode === "library" ? "bg-neon-cyan" : "bg-neon-magenta"}`} />
 
           {/* Stats - Grid Layout */}
           <div className="grid grid-cols-2 gap-y-4 gap-x-2 mb-8 font-mono text-xs">
-            <div className="flex flex-col gap-1">
-                <span className="text-white/40 uppercase tracking-wider">Playtime</span>
-                <span className="text-white flex items-center gap-2">
-                    <Clock className="w-3 h-3 text-neon-cyan" /> {hoursPlayed} HRS
-                </span>
-            </div>
+            {game.isFromLibrary !== false ? (
+              <div className="flex flex-col gap-1">
+                  <span className="text-white/40 uppercase tracking-wider">Playtime</span>
+                  <span className="text-white flex items-center gap-2">
+                      <Clock className={`w-3 h-3 ${mode === "library" ? "text-neon-cyan" : "text-neon-magenta"}`} /> {hoursPlayed} HRS
+                  </span>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1">
+                  <span className="text-white/40 uppercase tracking-wider">Reviews</span>
+                  <span className={`flex items-center gap-2 ${mode === "library" ? "text-neon-cyan" : "text-neon-magenta"}`}>
+                      ★ {details.recommendations?.total ? `${(details.recommendations.total / 1000).toFixed(1)}K` : "N/A"}
+                  </span>
+              </div>
+            )}
             {details.metacritic && (
                 <div className="flex flex-col gap-1">
                     <span className="text-white/40 uppercase tracking-wider">Metascore</span>
@@ -156,8 +170,10 @@ export function DiscoveryItem({ game, steamId }: DiscoveryItemProps) {
               className="group relative block w-full py-4 text-center bg-transparent overflow-hidden"
             >
                 {/* Button Tech Background */}
-                <div className="absolute inset-0 bg-neon-cyan/10 skew-x-[-20deg] border border-neon-cyan/50 group-hover:bg-neon-cyan group-hover:text-black transition-all duration-300" />
-                <span className="relative z-10 font-bold uppercase tracking-widest text-neon-cyan group-hover:text-black transition-colors flex items-center justify-center gap-2">
+                <div className={`absolute inset-0 skew-x-[-20deg] border transition-all duration-300 ${mode === "library" 
+                  ? "bg-neon-cyan/10 border-neon-cyan/50 group-hover:bg-neon-cyan" 
+                  : "bg-neon-magenta/10 border-neon-magenta/50 group-hover:bg-neon-magenta"}`} />
+                <span className={`relative z-10 font-bold uppercase tracking-widest group-hover:text-black transition-colors flex items-center justify-center gap-2 ${mode === "library" ? "text-neon-cyan" : "text-neon-magenta"}`}>
                     Initialize <ChevronRight className="w-4 h-4" />
                 </span>
             </Link>
@@ -197,8 +213,8 @@ export function DiscoveryItem({ game, steamId }: DiscoveryItemProps) {
           <div className="flex-1 overflow-auto p-8 pt-2">
             <div className="flex items-start gap-8">
                  <div className="flex-1">
-                     <h3 className="text-neon-cyan/50 font-mono text-xs uppercase tracking-widest mb-4 flex items-center gap-2">
-                        <span className="w-2 h-2 bg-neon-cyan rounded-full animate-pulse" />
+                     <h3 className={`font-mono text-xs uppercase tracking-widest mb-4 flex items-center gap-2 ${mode === "library" ? "text-neon-cyan/50" : "text-neon-magenta/50"}`}>
+                        <span className={`w-2 h-2 rounded-full animate-pulse ${mode === "library" ? "bg-neon-cyan" : "bg-neon-magenta"}`} />
                         System Analysis
                      </h3>
                      <div 

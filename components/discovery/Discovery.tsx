@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeft, ChevronRight, ArrowLeft, Home } from "lucide-react";
+import { ChevronLeft, ChevronRight, ArrowLeft, Library, TrendingUp } from "lucide-react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { DiscoveryItem } from "./DiscoveryItem";
 import { DiscoveryPreview } from "./DiscoveryPreview";
 import type { DiscoveryGame } from "@/app/discovery/page";
@@ -11,11 +12,16 @@ import type { DiscoveryGame } from "@/app/discovery/page";
 interface DiscoveryProps {
   games: DiscoveryGame[];
   steamId: string;
+  initialMode?: "library" | "featured";
 }
 
-export function Discovery({ games, steamId }: DiscoveryProps) {
+export function Discovery({ games, steamId, initialMode = "library" }: DiscoveryProps) {
   const [currentIndex, setCurrentIndex] = React.useState(0);
   const [direction, setDirection] = React.useState(0);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const currentMode = initialMode;
 
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex < games.length - 1;
@@ -33,6 +39,14 @@ export function Discovery({ games, steamId }: DiscoveryProps) {
       setCurrentIndex((i) => i + 1);
     }
   }, [hasNext]);
+
+  // Handle mode toggle
+  const toggleMode = React.useCallback(() => {
+    const newMode = currentMode === "library" ? "featured" : "library";
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("mode", newMode);
+    router.push(`/discovery?${params.toString()}`);
+  }, [currentMode, router, searchParams]);
 
   // Keyboard navigation
   React.useEffect(() => {
@@ -132,14 +146,62 @@ export function Discovery({ games, steamId }: DiscoveryProps) {
        {/* Back to Profile Button - Cyberpunk Style */}
        <Link 
           href={`/profile/${steamId}`}
-          className="absolute top-4 left-4 z-50 flex items-center gap-2 px-4 py-2 bg-black/80 backdrop-blur-md border border-neon-cyan/30 
-                     text-neon-cyan hover:text-white hover:border-neon-cyan hover:shadow-[0_0_20px_rgba(0,255,255,0.4)] 
-                     transition-all duration-300 group"
+          className={`absolute top-4 left-4 z-50 flex items-center gap-2 px-4 py-2 bg-black/80 backdrop-blur-md border transition-all duration-300 group
+            ${currentMode === "library" 
+              ? "border-neon-cyan/30 text-neon-cyan hover:border-neon-cyan hover:shadow-[0_0_20px_rgba(0,255,255,0.4)]" 
+              : "border-neon-magenta/30 text-neon-magenta hover:border-neon-magenta hover:shadow-[0_0_20px_rgba(255,0,255,0.4)]"}`}
           style={{ clipPath: "polygon(0 0, 100% 0, 100% 70%, 90% 100%, 0 100%)" }}
        >
           <ArrowLeft className="w-4 h-4 group-hover:text-white transition-colors" />
           <span className="text-sm font-bold uppercase tracking-wider">Profile</span>
        </Link>
+
+       {/* Mode Toggle - Cyberpunk Style */}
+       <div className="absolute top-4 right-4 z-50 flex items-center gap-2">
+          <button
+            onClick={toggleMode}
+            className={`flex items-center gap-2 px-4 py-2 bg-black/80 backdrop-blur-md border transition-all duration-300 group
+              ${currentMode === "library" 
+                ? "border-neon-cyan/30 text-neon-cyan hover:border-neon-cyan hover:shadow-[0_0_20px_rgba(0,255,255,0.4)]" 
+                : "border-neon-magenta/30 text-neon-magenta hover:border-neon-magenta hover:shadow-[0_0_20px_rgba(255,0,255,0.4)]"
+              }`}
+            style={{ clipPath: "polygon(10% 0, 100% 0, 100% 100%, 0 100%, 0 30%)" }}
+          >
+            {currentMode === "library" ? (
+              <>
+                <Library className="w-4 h-4" />
+                <span className="text-sm font-bold uppercase tracking-wider">My Library</span>
+              </>
+            ) : (
+              <>
+                <TrendingUp className="w-4 h-4" />
+                <span className="text-sm font-bold uppercase tracking-wider">Popular</span>
+              </>
+            )}
+          </button>
+       </div>
+
+       {/* Mode Indicator Banner */}
+       <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 px-6 py-2 bg-black/60 backdrop-blur-sm border border-white/10">
+          {currentMode === "library" ? (
+            <>
+              <Library className="w-4 h-4 text-neon-cyan" />
+              <span className="text-sm font-display text-white/80 uppercase tracking-wider">
+                Discovering from <span className="text-neon-cyan font-bold">Your Library</span>
+              </span>
+            </>
+          ) : (
+            <>
+              <TrendingUp className="w-4 h-4 text-neon-magenta" />
+              <span className="text-sm font-display text-white/80 uppercase tracking-wider">
+                Discovering <span className="text-neon-magenta font-bold">Popular Games</span>
+              </span>
+            </>
+          )}
+          <span className="text-xs text-white/40 font-mono">
+            ({currentIndex + 1}/{games.length})
+          </span>
+       </div>
 
        {/* Floating Nav Buttons - Cyberpunk Style */}
        <div className="absolute inset-0 z-50 pointer-events-none">
@@ -147,26 +209,28 @@ export function Discovery({ games, steamId }: DiscoveryProps) {
             onClick={goToPrev}
             disabled={!hasPrev}
             className={`absolute left-[15%] top-1/2 -translate-y-1/2 -translate-x-1/2 w-16 h-16 pointer-events-auto
-              bg-black/80 backdrop-blur-md border border-neon-cyan/30 
-              flex items-center justify-center
-              group transition-all duration-300
-              ${!hasPrev ? "opacity-0 pointer-events-none" : "hover:border-neon-cyan hover:shadow-[0_0_20px_rgba(0,255,255,0.4)] hover:scale-110"}`}
+              bg-black/80 backdrop-blur-md border flex items-center justify-center group transition-all duration-300
+              ${currentMode === "library" ? "border-neon-cyan/30" : "border-neon-magenta/30"}
+              ${!hasPrev ? "opacity-0 pointer-events-none" : currentMode === "library" 
+                ? "hover:border-neon-cyan hover:shadow-[0_0_20px_rgba(0,255,255,0.4)] hover:scale-110" 
+                : "hover:border-neon-magenta hover:shadow-[0_0_20px_rgba(255,0,255,0.4)] hover:scale-110"}`}
             style={{ clipPath: "polygon(20% 0, 100% 0, 100% 80%, 80% 100%, 0 100%, 0 20%)" }}
           >
-            <ChevronLeft className="w-8 h-8 text-neon-cyan group-hover:text-white transition-colors" />
+            <ChevronLeft className={`w-8 h-8 group-hover:text-white transition-colors ${currentMode === "library" ? "text-neon-cyan" : "text-neon-magenta"}`} />
           </button>
           
           <button
             onClick={goToNext}
             disabled={!hasNext}
             className={`absolute right-[15%] top-1/2 -translate-y-1/2 translate-x-1/2 w-16 h-16 pointer-events-auto
-              bg-black/80 backdrop-blur-md border border-neon-cyan/30 
-              flex items-center justify-center
-              group transition-all duration-300
-              ${!hasNext ? "opacity-0 pointer-events-none" : "hover:border-neon-cyan hover:shadow-[0_0_20px_rgba(0,255,255,0.4)] hover:scale-110"}`}
+              bg-black/80 backdrop-blur-md border flex items-center justify-center group transition-all duration-300
+              ${currentMode === "library" ? "border-neon-cyan/30" : "border-neon-magenta/30"}
+              ${!hasNext ? "opacity-0 pointer-events-none" : currentMode === "library" 
+                ? "hover:border-neon-cyan hover:shadow-[0_0_20px_rgba(0,255,255,0.4)] hover:scale-110" 
+                : "hover:border-neon-magenta hover:shadow-[0_0_20px_rgba(255,0,255,0.4)] hover:scale-110"}`}
             style={{ clipPath: "polygon(20% 0, 100% 0, 100% 80%, 80% 100%, 0 100%, 0 20%)" }}
           >
-            <ChevronRight className="w-8 h-8 text-neon-cyan group-hover:text-white transition-colors" />
+            <ChevronRight className={`w-8 h-8 group-hover:text-white transition-colors ${currentMode === "library" ? "text-neon-cyan" : "text-neon-magenta"}`} />
           </button>
       </div>
 
@@ -209,9 +273,9 @@ export function Discovery({ games, steamId }: DiscoveryProps) {
                         animate={{ opacity: 1 }}
                         transition={{ duration: 0.3, delay: 0.1 }}
                     >
-                        <DiscoveryItem game={game} steamId={steamId} />
+                        <DiscoveryItem game={game} steamId={steamId} mode={currentMode} />
                          {/* Elevation Shadow for Center */}
-                         <div className="absolute inset-4 -z-10 bg-neon-cyan/20 blur-[100px] rounded-full opacity-60 animate-pulse pointer-events-none" />
+                         <div className={`absolute inset-4 -z-10 blur-[100px] rounded-full opacity-60 animate-pulse pointer-events-none ${currentMode === "library" ? "bg-neon-cyan/20" : "bg-neon-magenta/20"}`} />
                     </motion.div>
                  ) : (
                     <motion.div 
@@ -238,4 +302,3 @@ export function Discovery({ games, steamId }: DiscoveryProps) {
     </div>
   );
 }
-

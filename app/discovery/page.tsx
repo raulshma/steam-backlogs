@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { getOwnedGames, getGameDetails, getPlayerSummaries } from "@/lib/steam-client";
+import { getOwnedGames, getGameDetails, getPlayerSummaries, getFeaturedGames } from "@/lib/steam-client";
 import { Discovery } from "@/components/discovery/Discovery";
 import { redirect } from "next/navigation";
 
@@ -10,14 +10,15 @@ export interface DiscoveryGame {
   name: string;
   playtime_forever: number;
   details: Awaited<ReturnType<typeof getGameDetails>>;
+  isFromLibrary?: boolean;
 }
 
 interface PageProps {
-  searchParams: Promise<{ steamId?: string }>;
+  searchParams: Promise<{ steamId?: string; mode?: string }>;
 }
 
 export default async function DiscoveryPage({ searchParams }: PageProps) {
-  const { steamId: steamIdParam } = await searchParams;
+  const { steamId: steamIdParam, mode } = await searchParams;
   const cookieStore = await cookies();
   
   // Priority: query param > cookie > env variable
@@ -29,54 +30,97 @@ export default async function DiscoveryPage({ searchParams }: PageProps) {
     redirect("/");
   }
 
-  // Fetch owned games
-  const ownedGamesResponse = await getOwnedGames({
-    steamId,
-    apiKey,
-    accessToken,
-    language: "english",
-  });
-
-  if (!ownedGamesResponse.games || ownedGamesResponse.games.length === 0) {
-    return (
-      <main className="min-h-screen bg-deep-bg text-white flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-3xl font-display font-bold text-neon-cyan mb-4">
-            No Games Found
-          </h1>
-          <p className="text-white/60">
-            We couldn&apos;t find any games in your library.
-          </p>
-        </div>
-      </main>
-    );
-  }
-
-  // Sort by playtime and take top 20 games with the most playtime
-  const topGames = ownedGamesResponse.games
-    .filter((g) => g.playtime_forever && g.playtime_forever > 0)
-    .sort((a, b) => (b.playtime_forever || 0) - (a.playtime_forever || 0))
-    .slice(0, 20);
-
   // Fetch player summary for country code
   const [player] = await getPlayerSummaries({ steamIds: [steamId], apiKey });
   const countryCode = player?.loccountrycode;
 
-  // Fetch game details in parallel (limit to avoid rate limiting)
-  const detailsPromises = topGames.map((game) =>
-    getGameDetails(String(game.appid), countryCode)
-  );
-  const detailsResults = await Promise.all(detailsPromises);
+  // Determine which mode to use - "featured" for top-rated games, "library" for user's library
+  const discoveryMode = mode === "featured" ? "featured" : "library";
 
-  // Combine data
-  const discoveryGames: DiscoveryGame[] = topGames
-    .map((game, index) => ({
-      appid: game.appid,
-      name: game.name || `Game ${game.appid}`,
-      playtime_forever: game.playtime_forever || 0,
-      details: detailsResults[index],
-    }))
-    .filter((g) => g.details !== null);
+  let discoveryGames: DiscoveryGame[] = [];
+
+  if (discoveryMode === "featured") {
+    // Fetch featured/popular games from Steam
+    const featuredGames = await getFeaturedGames();
+
+    if (featuredGames.length === 0) {
+      return (
+        <main className="min-h-screen bg-deep-bg text-white flex items-center justify-center">
+          <div className="text-center">
+            <h1 className="text-3xl font-display font-bold text-neon-cyan mb-4">
+              No Featured Games Found
+            </h1>
+            <p className="text-white/60">
+              We couldn&apos;t fetch featured games. Please try again later.
+            </p>
+          </div>
+        </main>
+      );
+    }
+
+    // Fetch game details in parallel
+    const detailsPromises = featuredGames.map((game) =>
+      getGameDetails(String(game.id), countryCode)
+    );
+    const detailsResults = await Promise.all(detailsPromises);
+
+    // Combine data
+    discoveryGames = featuredGames
+      .map((game, index) => ({
+        appid: game.id,
+        name: game.name,
+        playtime_forever: 0, // Featured games have no playtime
+        details: detailsResults[index],
+        isFromLibrary: false,
+      }))
+      .filter((g) => g.details !== null);
+  } else {
+    // Fetch owned games (original behavior)
+    const ownedGamesResponse = await getOwnedGames({
+      steamId,
+      apiKey,
+      accessToken,
+      language: "english",
+    });
+
+    if (!ownedGamesResponse.games || ownedGamesResponse.games.length === 0) {
+      return (
+        <main className="min-h-screen bg-deep-bg text-white flex items-center justify-center">
+          <div className="text-center">
+            <h1 className="text-3xl font-display font-bold text-neon-cyan mb-4">
+              No Games Found
+            </h1>
+            <p className="text-white/60">
+              We couldn&apos;t find any games in your library.
+            </p>
+          </div>
+        </main>
+      );
+    }
+
+    // Sort by playtime and take top 20 games with the most playtime
+    const topGames = ownedGamesResponse.games
+      .filter((g) => g.playtime_forever && g.playtime_forever > 0)
+      .sort((a, b) => (b.playtime_forever || 0) - (a.playtime_forever || 0))
+      .slice(0, 20);
+
+    // Fetch game details in parallel (limit to avoid rate limiting)
+    const detailsPromises = topGames.map((game) =>
+      getGameDetails(String(game.appid), countryCode)
+    );
+    const detailsResults = await Promise.all(detailsPromises);
+
+    // Combine data
+    discoveryGames = topGames
+      .map((game, index) => ({
+        appid: game.appid,
+        name: game.name || `Game ${game.appid}`,
+        playtime_forever: game.playtime_forever || 0,
+        details: detailsResults[index],
+        isFromLibrary: true,
+      }))
+      .filter((g) => g.details !== null);
+  }
 
   if (discoveryGames.length === 0) {
     return (
@@ -95,7 +139,7 @@ export default async function DiscoveryPage({ searchParams }: PageProps) {
 
   return (
     <main className="min-h-screen bg-deep-bg text-white overflow-hidden">
-      <Discovery games={discoveryGames} steamId={steamId} />
+      <Discovery games={discoveryGames} steamId={steamId} initialMode={discoveryMode} />
     </main>
   );
 }

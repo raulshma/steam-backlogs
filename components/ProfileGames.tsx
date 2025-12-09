@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { type OwnedGame, type PlayerSummary, type ProfileItemsEquipped } from "@/lib/steam-client";
 import { refreshSteamData, getGamePrices } from "@/app/actions";
 import { GameRecommendations } from "@/components/GameRecommendations";
+import { WishlistDiscounts } from "@/components/WishlistDiscounts";
 
 interface ProfileGamesProps {
   player: PlayerSummary;
@@ -407,6 +408,9 @@ export function ProfileGames({ player, games, steamId, profileItems }: ProfileGa
           <ChevronRight className="w-5 h-5 text-white/40 group-hover:text-neon-cyan group-hover:translate-x-1 transition-all" />
         </div>
       </Link>
+
+      {/* Wishlist Deals */}
+      <WishlistDiscounts steamId={steamId} />
 
       {/* Controls */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between sticky top-4 z-40 bg-black/80 backdrop-blur-xl p-4 clip-chamfer border-b-2 border-neon-cyan/20 shadow-2xl">
