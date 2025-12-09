@@ -8,6 +8,7 @@ import { HomeHero } from "@/components/home/HomeHero";
 import { HomeFooter } from "@/components/home/HomeFooter";
 import { HomeRecommendationsWrapper } from "@/components/home/HomeRecommendationsWrapper";
 import { HomeRecommendationsSkeleton } from "@/components/skeletons/HomeRecommendationsSkeleton";
+import { SteamMostPlayed } from "@/components/home/SteamMostPlayed";
 import { getRecentSearches } from "@/app/actions";
 
 export default async function Home() {
@@ -24,6 +25,9 @@ export default async function Home() {
 
       <HomeHeader />
 
+      {/* Floating Most Played List */}
+      <SteamMostPlayed />
+
       <HomeHero 
         initialRecentSearches={initialRecentSearches} 
         initialHasCredentials={hasCredentials}
@@ -37,3 +41,4 @@ export default async function Home() {
     </main>
   );
 }
+

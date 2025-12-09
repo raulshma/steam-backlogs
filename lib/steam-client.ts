@@ -421,3 +421,111 @@ export async function getFeaturedGames(): Promise<FeaturedGame[]> {
     return [];
   }
 }
+
+// --- Most Played Games Types & Functions ---
+
+export type MostPlayedGame = {
+  rank: number;
+  appId: number;
+  name: string;
+  currentPlayers: number;
+  peakPlayers: number;
+  storeUrl: string;
+  headerImage: string;
+};
+
+export async function getMostPlayedGames(limit = 100): Promise<MostPlayedGame[]> {
+  // SteamCharts shows 25 items per page
+  const itemsPerPage = 25;
+  const pagesToFetch = Math.ceil(limit / itemsPerPage);
+  
+  // Generate URLs for required pages
+  // Page 1 is /top, Page 2 is /top/p.2, etc.
+  const urls = Array.from({ length: pagesToFetch }, (_, i) => {
+    const pageNum = i + 1;
+    return pageNum === 1 
+      ? "https://steamcharts.com/top" 
+      : `https://steamcharts.com/top/p.${pageNum}`;
+  });
+
+  try {
+    // Fetch all pages concurrently
+    const responses = await Promise.all(
+      urls.map(url => 
+        fetch(url, { 
+          next: { revalidate: 300 }, // Cache for 5 minutes
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+          }
+        }).then(res => res.ok ? res.text() : null)
+      )
+    );
+
+    const games: MostPlayedGame[] = [];
+    
+    // Process each page
+    for (const html of responses) {
+      if (!html) continue;
+
+      // Split by table rows for more robust parsing
+      // This avoids issues with greedy regex matching across too much content
+      const rows = html.split('</tr>');
+
+      for (const row of rows) {
+        if (games.length >= limit) break;
+
+        // Extract App ID and Name from the link
+        // <a href="/app/730">Counter-Strike 2</a>
+        const linkMatch = row.match(/<a[\s\S]*?href="\/app\/(\d+)"[^>]*>([\s\S]*?)<\/a>/i);
+        if (!linkMatch) continue;
+
+        const appId = parseInt(linkMatch[1], 10);
+        let name = linkMatch[2].trim();
+        // Remove any internal tags from name if present
+        name = name.replace(/<[^>]+>/g, '').trim();
+
+        // Extract numbers (Rank, Current, Peak, Hours)
+        // Usually contained in <td class="num">
+        const numMatches = [...row.matchAll(/<td[^>]*class="[^"]*num[^"]*"[^>]*>([\d,]+)<\/td>/gi)];
+        
+        // We need at least Current and Peak players. 
+        // Rank might be in the first num cell or might not have class="num" depending on the page logic, 
+        // but usually the first few TD's contain Rank (maybe), Name (link), Current(num), Peak(num), Hours(num).
+        // Let's rely on finding the numbers.
+        
+        // SteamCharts Structure:
+        // 1. rank (td, no class num usually?) -> checked source, it's just <td>1</td>
+        // 2. name (td class right, or just td)
+        // 3. current (td class num)
+        // 4. peak (td class num)
+        // 5. hours (td class num)
+        
+        if (numMatches.length >= 2) {
+          // If we found 2+ num cells, usually they are Current, 24h Peak, All-time Peak
+          const currentPlayers = parseInt(numMatches[0][1].replace(/,/g, ''), 10);
+          const peakPlayers = parseInt(numMatches[1][1].replace(/,/g, ''), 10);
+          
+          // Rank extraction: try to find the number before the link
+          // or just fallback to games.length + 1 if we are processing in order
+          const rankMatch = row.match(/<td[^>]*>(\d+)<\/td>[\s\S]*?<a/i);
+          const rank = rankMatch ? parseInt(rankMatch[1], 10) : games.length + 1;
+
+          games.push({
+            rank,
+            appId,
+            name,
+            currentPlayers,
+            peakPlayers,
+            storeUrl: `https://store.steampowered.com/app/${appId}`,
+            headerImage: `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`,
+          });
+        }
+      }
+    }
+    
+    return games;
+  } catch (e) {
+    console.error("Error fetching most played games:", e);
+    return [];
+  }
+}
