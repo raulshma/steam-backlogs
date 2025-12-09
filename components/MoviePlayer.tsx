@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ViewTransition, useCallback, useEffect, useRef, useState } from "react";
 import { X, Volume2, VolumeX, Maximize, Pause, Play } from "lucide-react";
 import { motion } from "framer-motion";
+import Hls from "hls.js";
 
 interface MoviePlayerProps {
   appid: string;
@@ -15,12 +16,94 @@ interface MoviePlayerProps {
 
 export function MoviePlayer({ appid, movieId, src, name, thumbnail }: MoviePlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const closeLinkRef = useRef<HTMLAnchorElement>(null);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(() => {
+    // Load mute state from localStorage, default to true if not set
+    if (typeof window !== 'undefined') {
+      const savedMute = localStorage.getItem('moviePlayerMuted');
+      return savedMute !== null ? savedMute === 'true' : true;
+    }
+    return true;
+  });
   const [showControls, setShowControls] = useState(true);
 
   const gameUrl = `/game/${appid}`;
+
+  // Ensure video plays on mount
+  useEffect(() => {
+    const video = videoRef.current;
+    if (video) {
+      video.play().catch((error) => {
+        console.error("Video autoplay failed:", error);
+        setIsPlaying(false);
+      });
+    }
+  }, []);
+
+  // Initialize HLS.js for HLS streams
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !src) return;
+
+    // Check if this is an HLS stream (.m3u8)
+    const isHLS = src.includes('.m3u8');
+    
+    if (isHLS) {
+      // Check if HLS.js is supported
+      if (Hls.isSupported()) {
+        const hls = new Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+        });
+        
+        hls.loadSource(src);
+        hls.attachMedia(video);
+        
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          console.log('HLS manifest loaded, playing video');
+          video.play().catch(error => {
+            console.error('HLS autoplay failed:', error);
+            setIsPlaying(false);
+          });
+        });
+
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          console.error('HLS error:', data);
+          if (data.fatal) {
+            switch (data.type) {
+              case Hls.ErrorTypes.NETWORK_ERROR:
+                console.error('Fatal network error, trying to recover');
+                hls.startLoad();
+                break;
+              case Hls.ErrorTypes.MEDIA_ERROR:
+                console.error('Fatal media error, trying to recover');
+                hls.recoverMediaError();
+                break;
+              default:
+                console.error('Fatal error, destroying HLS');
+                hls.destroy();
+                break;
+            }
+          }
+        });
+
+        return () => {
+          hls.destroy();
+        };
+      }
+      // For Safari which supports HLS natively
+      else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = src;
+        video.play().catch(error => {
+          console.error('Native HLS playback failed:', error);
+          setIsPlaying(false);
+        });
+      }
+    }
+  }, [src]);
+
 
   const togglePlay = useCallback(() => {
     if (videoRef.current) {
@@ -66,18 +149,24 @@ export function MoviePlayer({ appid, movieId, src, name, thumbnail }: MoviePlaye
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [togglePlay]);
 
+  // Persist mute state to localStorage
+  useEffect(() => {
+    localStorage.setItem('moviePlayerMuted', String(isMuted));
+  }, [isMuted]);
+
   const toggleFullscreen = () => {
-    if (videoRef.current) {
+    if (containerRef.current) {
       if (document.fullscreenElement) {
         document.exitFullscreen();
       } else {
-        videoRef.current.requestFullscreen();
+        containerRef.current.requestFullscreen();
       }
     }
   };
 
   return (
     <div
+      ref={containerRef}
       className="fixed inset-0 bg-black z-50 flex items-center justify-center"
     >
       {/* Video Container */}
@@ -85,7 +174,7 @@ export function MoviePlayer({ appid, movieId, src, name, thumbnail }: MoviePlaye
         <div className="relative w-full h-full">
           <video
             ref={videoRef}
-            src={src || undefined}
+            src={src?.includes('.m3u8') ? undefined : (src || undefined)}
             poster={thumbnail}
             autoPlay
             muted={isMuted}
@@ -93,6 +182,14 @@ export function MoviePlayer({ appid, movieId, src, name, thumbnail }: MoviePlaye
             onClick={togglePlay}
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
+            onError={(e) => {
+              console.error("Video error:", e);
+              console.error("Video src:", src);
+              console.error("Error details:", videoRef.current?.error);
+            }}
+            onLoadedData={() => {
+              console.log("Video loaded successfully:", src);
+            }}
           />
         </div>
       </ViewTransition>

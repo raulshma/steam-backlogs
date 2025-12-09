@@ -1,6 +1,6 @@
 
 import { notFound } from "next/navigation";
-import { getGameDetails, getGameNews, getUserGameStats, getGameSchema } from "@/lib/steam-client";
+import { getGameDetails, getGameNews, getUserGameStats, getGameSchema, getPlayerSummaries } from "@/lib/steam-client";
 import { GameHeader } from "@/components/GameHeader";
 import { GameStats } from "@/components/GameStats";
 import { GameNews } from "@/components/GameNews";
@@ -11,10 +11,14 @@ export const revalidate = 3600; // Revalidate every hour
 
 interface PageProps {
   params: Promise<{ appid: string }>;
+  searchParams: Promise<{ steamId?: string }>;
 }
 
-export default async function GamePage({ params }: PageProps) {
+import { cookies } from "next/headers";
+
+export default async function GamePage({ params, searchParams }: PageProps) {
   const { appid } = await params;
+  const { steamId: steamIdParam } = await searchParams;
   
   // Note: In a real app, we'd probably want to get the Steam ID from a session or context.
   // For this demo/extension of the existing app, I'll hardcode the known Steam ID or try to resolve it from the environment if available.
@@ -26,20 +30,26 @@ export default async function GamePage({ params }: PageProps) {
   // Or better, let's fetch the environment variable inside the component if it's server-side.
   
   const steamId = process.env.STEAM_ID || "76561197972494985";
-  const apiKey = process.env.STEAM_API_KEY;
+  const cookieStore = await cookies();
+  const apiKey = process.env.STEAM_API_KEY || cookieStore.get("steam_api_key")?.value;
 
   // Parallel data fetching
-  const gameDataPromise = getGameDetails(appid);
   const newsPromise = getGameNews(appid);
   const userStatsPromise = getUserGameStats({ steamId, appId: appid, apiKey });
   const schemaPromise = getGameSchema({ appId: appid, apiKey });
+  
+  // Fetch player summary to get country code
+  const playerPromise = getPlayerSummaries({ steamIds: [steamId], apiKey }).then(players => players[0]);
 
-  const [game, news, stats, schema] = await Promise.all([
-    gameDataPromise,
+  const [news, stats, schema, player] = await Promise.all([
     newsPromise,
     userStatsPromise,
-    schemaPromise
+    schemaPromise,
+    playerPromise
   ]);
+
+  // Pass country code to getGameDetails if available
+  const game = await getGameDetails(appid, player?.loccountrycode);
 
   if (!game) {
     return notFound();
@@ -50,7 +60,7 @@ export default async function GamePage({ params }: PageProps) {
         {/* Background Fix - Pass the full game object to header but we might need a separate background component if we want it fixed 
             For now, GameHeader handles the background. We need to make sure it covers properly.
         */}
-      <GameHeader game={game} />
+      <GameHeader game={game} steamId={steamIdParam} />
       
       <div className="container mx-auto px-4 mt-8 relative z-10">
         {/* Bento Grid Layout */}
@@ -78,9 +88,25 @@ export default async function GamePage({ params }: PageProps) {
                 <div className="p-6 rounded-xl bg-neon-cyan/5 border border-neon-cyan/20 backdrop-blur-md shadow-[0_0_30px_rgba(0,243,255,0.1)]">
                      <div className="flex justify-between items-end mb-4">
                         <div className="text-xs font-mono uppercase text-neon-cyan/80 tracking-widest">Access Node</div>
-                        {game.price_overview && (
-                            <div className="text-3xl font-bold font-display text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.5)]">
-                                {game.price_overview.final_formatted}
+                        {game.is_free ? (
+                             <div className="text-xl font-bold font-display text-neon-cyan drop-shadow-[0_0_10px_rgba(0,243,255,0.5)]">
+                                 FREE TO PLAY
+                             </div>
+                        ) : game.price_overview && (
+                            <div className="flex flex-col items-end">
+                                {game.price_overview.discount_percent > 0 && (
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="bg-[#4c6b22] text-[#beee11] px-1.5 py-0.5 text-xs font-bold rounded">
+                                            -{game.price_overview.discount_percent}%
+                                        </span>
+                                        <span className="text-xs text-white/40 line-through font-mono">
+                                            {game.price_overview.initial_formatted}
+                                        </span>
+                                    </div>
+                                )}
+                                <div className="text-3xl font-bold font-display text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.5)]">
+                                    {game.price_overview.final_formatted}
+                                </div>
                             </div>
                         )}
                      </div>

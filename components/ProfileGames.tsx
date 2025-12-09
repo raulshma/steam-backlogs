@@ -4,6 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ViewTransitionLink } from "@/components/ViewTransitionLink";
 import { motion, AnimatePresence } from "framer-motion";
 import { Clock, Gamepad2, Flame, Sparkles, ArrowUpAZ, TimerReset, ListFilter, ExternalLink, RefreshCw, LayoutGrid, Rows, Tag, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -56,13 +57,46 @@ export function ProfileGames({ player, games, steamId, profileItems }: ProfileGa
   const fetchedIds = React.useRef(new Set<number>());
   const gamesContainerRef = React.useRef<HTMLDivElement>(null);
   const isFirstRun = React.useRef(true);
+  const [restoredState, setRestoredState] = React.useState(false);
 
+  // Restore state from sessionStorage on mount
   React.useEffect(() => {
+    // Basic View Config
     const savedView = localStorage.getItem("steam-profile-view");
     if (savedView === "grid" || savedView === "table") {
       setView(savedView);
     }
-  }, []);
+    
+    // Session State (Filters & Pagination)
+    try {
+        const storedSearch = sessionStorage.getItem(`steam-profile-search-${steamId}`);
+        const storedSort = sessionStorage.getItem(`steam-profile-sort-${steamId}`);
+        const storedPage = sessionStorage.getItem(`steam-profile-page-${steamId}`);
+        
+        if (storedSearch) setSearch(storedSearch);
+        if (storedSort) setSortKey(storedSort as SortKey);
+        if (storedPage) setCurrentPage(parseInt(storedPage));
+        
+        setRestoredState(true);
+    } catch (e) {
+        console.error("Failed to restore session state", e);
+        setRestoredState(true);
+    }
+  }, [steamId]);
+
+  // Persist State Changes
+  React.useEffect(() => {
+      if (!restoredState) return;
+      sessionStorage.setItem(`steam-profile-search-${steamId}`, search);
+      sessionStorage.setItem(`steam-profile-sort-${steamId}`, sortKey);
+      sessionStorage.setItem(`steam-profile-page-${steamId}`, currentPage.toString());
+  }, [search, sortKey, currentPage, steamId, restoredState]);
+  
+
+
+  const handleGameClick = (appid: number) => {
+      sessionStorage.setItem(`steam-last-clicked-${steamId}`, appid.toString());
+  };
 
   const setViewMode = (mode: "grid" | "table") => {
     setView(mode);
@@ -97,10 +131,11 @@ export function ProfileGames({ player, games, steamId, profileItems }: ProfileGa
     return sorted;
   }, [games, search, sortKey]);
 
-  // Reset page when filters change
+  // Reset page when filters change (ONLY if not restoring state)
   React.useEffect(() => {
+    if (restoredState && isFirstRun.current) return;
     setCurrentPage(1);
-  }, [search, sortKey]);
+  }, [search, sortKey, restoredState]);
 
   const totalPages = Math.ceil(viewGames.length / ITEMS_PER_PAGE);
 
@@ -127,6 +162,25 @@ export function ProfileGames({ player, games, steamId, profileItems }: ProfileGa
         }
     }
   }, [view, renderedGames]);
+
+  // Scroll Restoration Logic
+  React.useLayoutEffect(() => {
+     if (!restoredState) return;
+     
+     const lastClickedId = sessionStorage.getItem(`steam-last-clicked-${steamId}`);
+     if (lastClickedId) {
+         // Clear immediately so subsequest re-renders don't jump
+         sessionStorage.removeItem(`steam-last-clicked-${steamId}`);
+         
+         // Timeout to allow layout to settle (View Transitions might be animating)
+         setTimeout(() => {
+             const element = document.getElementById(`game-card-${lastClickedId}`);
+             if (element) {
+                 element.scrollIntoView({ behavior: "smooth", block: "center" });
+             }
+         }, 100);
+     }
+  }, [restoredState, renderedGames, steamId]); // Depend on renderedGames to ensure DOM exists
 
   // Scroll to games container when page changes
   React.useEffect(() => {
@@ -416,9 +470,16 @@ export function ProfileGames({ player, games, steamId, profileItems }: ProfileGa
                       visible: { opacity: 1, scale: 1, y: 0 },
                     }}
                     className="group relative aspect-2/3 overflow-hidden clip-slant-right border-l-2 border-white/10 bg-black/40 transition-all hover:border-l-neon-cyan hover:shadow-[0_0_30px_rgba(0,243,255,0.2)] hover:z-10"
+                    id={`game-card-${game.appid}`}
                   >
-                    <Link href={`/game/${game.appid}`} className="block w-full h-full relative cursor-pointer">
-                      <GameCover game={game} />
+                    <ViewTransitionLink 
+                        href={`/game/${game.appid}?steamId=${steamId}`} 
+                        className="block w-full h-full relative cursor-pointer"
+                        onClick={() => handleGameClick(game.appid)}
+                    >
+                      <div className="w-full h-full" style={{ viewTransitionName: `game-image-${game.appid}` } as React.CSSProperties}>
+                        <GameCover game={game} />
+                      </div>
                       {/* ... existing grid item content ... */}
                       <div className="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] z-10 bg-size-[100%_2px,3px_100%] pointer-events-none opacity-20 group-hover:opacity-40 transition-opacity" />
                       
@@ -457,7 +518,7 @@ export function ProfileGames({ player, games, steamId, profileItems }: ProfileGa
                               {game.name}
                           </h3>
                       </div>
-                    </Link>
+                    </ViewTransitionLink>
                   </motion.div>
                 ))
               ) : (
@@ -471,7 +532,7 @@ export function ProfileGames({ player, games, steamId, profileItems }: ProfileGa
                     }}
                   >
                     <Link 
-                      href={`/game/${game.appid}`}
+                      href={`/game/${game.appid}?steamId=${steamId}`}
                       className="group flex items-center gap-4 p-4 bg-black/40 border-l-2 border-white/10 hover:border-l-neon-cyan hover:bg-white/5 transition-all clip-slant-right min-h-20"
                     >
                       <div className="relative w-24 h-12 shrink-0 overflow-hidden rounded-sm border border-white/10 group-hover:border-neon-cyan/50 transition-colors">

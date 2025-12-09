@@ -65,8 +65,11 @@ export function GameMedia({ game }: { game: GameDetails }) {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 px-4 pb-4 overflow-y-auto max-h-[500px] scrollbar-hide">
         {/* Movies first */}
         {movies.slice(0, 4).map((movie) => {
+          // Steam now uses HLS/DASH streaming formats instead of direct mp4/webm
           const videoSrc =
-            movie.mp4?.max ||
+            movie.hls_h264 ||  // HLS is widely supported
+            movie.dash_h264 || // DASH H.264 fallback
+            movie.mp4?.max ||  // Legacy mp4 (if still available)
             movie.mp4?.["480"] ||
             movie.webm?.max ||
             movie.webm?.["480"] ||

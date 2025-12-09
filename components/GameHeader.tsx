@@ -2,12 +2,17 @@
 
 import * as React from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { ViewTransitionLink } from "@/components/ViewTransitionLink";
 import { ArrowLeft, Calendar, Building2, Volume2, VolumeX, Play, Pause } from "lucide-react";
 import { type GameDetails } from "@/lib/steam-client";
 import { cn } from "@/lib/utils";
 
-export function GameHeader({ game }: { game: GameDetails }) {
+interface GameHeaderProps {
+  game: GameDetails;
+  steamId?: string;
+}
+
+export function GameHeader({ game, steamId }: GameHeaderProps) {
   // Determine the best video source - check all available formats
   const movie = game.movies?.[0];
   
@@ -184,37 +189,40 @@ export function GameHeader({ game }: { game: GameDetails }) {
     <div className="relative w-full h-[60vh] lg:h-[70vh] flex flex-col justify-end overflow-hidden group">
       {/* Background Media - Netflix Style Full Cover */}
       
-      {/* Fallback image - always render at bottom layer */}
-      <Image
-        src={game.background_raw || game.header_image}
-        alt={game.name}
-        fill
-        className={cn(
-          "object-cover transition-opacity duration-1000 z-0",
-          isVideoReady && !videoError && isPlaying ? "opacity-0" : "opacity-70"
-        )}
-        priority
-        unoptimized
-      />
-      
-      {/* Video Player - Native video element with HLS.js support */}
-      {videoUrl && !videoError && (
-        <video
-          ref={videoRef}
-          // Removed autoPlay to allow manual control & preference respect
-          loop
-          muted={isMuted}
-          playsInline
-          onCanPlay={handleVideoReady}
-          onError={handleVideoError}
-          onPlay={() => setIsPlaying(true)}
-          onPause={() => setIsPlaying(false)}
+      {/* Media Wrapper for View Transition */}
+      <div className="absolute inset-0" style={{ viewTransitionName: `game-image-${game.steam_appid}` } as React.CSSProperties}>
+        {/* Fallback image - always render at bottom layer */}
+        <Image
+          src={game.background_raw || game.header_image}
+          alt={game.name}
+          fill
           className={cn(
-            "absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 z-1",
-            isVideoReady && isPlaying ? "opacity-100" : "opacity-0"
+            "object-cover transition-opacity duration-1000 z-0",
+            isVideoReady && !videoError && isPlaying ? "opacity-0" : "opacity-70"
           )}
+          priority
+          unoptimized
         />
-      )}
+        
+        {/* Video Player - Native video element with HLS.js support */}
+        {videoUrl && !videoError && (
+          <video
+            ref={videoRef}
+            // Removed autoPlay to allow manual control & preference respect
+            loop
+            muted={isMuted}
+            playsInline
+            onCanPlay={handleVideoReady}
+            onError={handleVideoError}
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
+            className={cn(
+              "absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 z-1",
+              isVideoReady && isPlaying ? "opacity-100" : "opacity-0"
+            )}
+          />
+        )}
+      </div>
       
       {/* Netflix-style Gradients for content readability - above video */}
       <div className="absolute inset-0 z-2 pointer-events-none">
@@ -229,13 +237,13 @@ export function GameHeader({ game }: { game: GameDetails }) {
 
       {/* Navigation & Actions */}
       <div className="absolute top-0 left-0 w-full p-6 z-20 flex justify-between items-start">
-        <Link 
-            href="/"
+        <ViewTransitionLink 
+            href={steamId ? `/profile/${steamId}` : "/"}
             className="inline-flex items-center gap-2 px-4 py-2 bg-black/40 backdrop-blur-md border border-white/10 rounded-full text-white/80 hover:text-white hover:bg-black/60 hover:border-white/30 transition-all group font-mono text-xs uppercase tracking-widest"
         >
             <ArrowLeft className="w-3 h-3 group-hover:-translate-x-1 transition-transform" />
             Back to Library
-        </Link>
+        </ViewTransitionLink>
         
         <div className="flex gap-2">
             {/* Play/Pause Button */}
@@ -309,14 +317,17 @@ export function GameHeader({ game }: { game: GameDetails }) {
                         <Calendar className="w-4 h-4 text-neon-cyan" />
                         {game.release_date.date}
                     </div>
-                    <div className="flex items-center gap-2">
+                     <div className="flex items-center gap-2">
                         <Building2 className="w-4 h-4 text-neon-cyan" />
                         {game.developers[0]}
                     </div>
                 </div>
+
+
             </div>
         </div>
       </div>
     </div>
+    
   );
 }

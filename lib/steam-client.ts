@@ -211,10 +211,13 @@ export type GameSchema = {
   };
 };
 
-export async function getGameDetails(appId: string): Promise<GameDetails | null> {
+export async function getGameDetails(appId: string, countryCode?: string): Promise<GameDetails | null> {
   // Determine query param for language if needed, but AppDetails usually takes 'l' or 'cc'
   // using store.steampowered.com/api/appdetails
-  const url = `https://store.steampowered.com/api/appdetails?appids=${appId}`;
+  let url = `https://store.steampowered.com/api/appdetails?appids=${appId}`;
+  if (countryCode) {
+    url += `&cc=${countryCode}`;
+  }
   
   // Note: The Store API is rate limited. Next.js caching helps.
   const res = await fetch(url, { next: { revalidate: 86400 } }); // Cache for 24 hours
