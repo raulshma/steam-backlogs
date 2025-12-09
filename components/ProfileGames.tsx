@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ViewTransitionLink } from "@/components/ViewTransitionLink";
 import { motion, AnimatePresence } from "framer-motion";
-import { Clock, Gamepad2, Flame, Sparkles, ArrowUpAZ, TimerReset, ListFilter, ExternalLink, RefreshCw, LayoutGrid, Rows, Tag, ChevronLeft, ChevronRight, BarChart3, Share2 } from "lucide-react";
+import { Clock, Gamepad2, Flame, Sparkles, ArrowUpAZ, TimerReset, ListFilter, ExternalLink, RefreshCw, LayoutGrid, Rows, Tag, ChevronLeft, ChevronRight, BarChart3, Share2, Compass } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { type OwnedGame, type PlayerSummary, type ProfileItemsEquipped } from "@/lib/steam-client";
 import { refreshSteamData, getGamePrices } from "@/app/actions";
@@ -346,6 +346,13 @@ export function ProfileGames({ player, games, steamId, profileItems }: ProfileGa
               >
                 <Share2 className="w-3.5 h-3.5 group-hover:text-purple-300 transition-colors" />
                 Embed Card
+              </Link>
+              <Link
+                href={`/discovery?steamId=${steamId}`}
+                className="inline-flex items-center gap-2 clip-slant-right border border-emerald-500/40 bg-black/40 hover:bg-emerald-500/10 px-4 py-1.5 text-xs font-display uppercase tracking-[0.2em] text-emerald-400 hover:text-white hover:border-emerald-500 transition-all group"
+              >
+                <Compass className="w-3.5 h-3.5 group-hover:text-emerald-300 transition-colors" />
+                Discover
               </Link>
             </div>
           </div>
