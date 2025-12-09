@@ -69,11 +69,13 @@ export function AnalyticsSection({
   icon,
   children,
   defaultExpanded = true,
+  className,
 }: {
   title: string;
   icon: React.ReactNode;
   children: React.ReactNode;
   defaultExpanded?: boolean;
+  className?: string;
 }) {
   const [expanded, setExpanded] = React.useState(defaultExpanded);
 
@@ -81,7 +83,10 @@ export function AnalyticsSection({
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="relative overflow-hidden border border-white/10 bg-panel-bg/60 backdrop-blur-xl"
+      className={cn(
+        "relative overflow-hidden border border-white/10 bg-panel-bg/60 backdrop-blur-xl",
+        className
+      )}
     >
       <button
         onClick={() => setExpanded(!expanded)}
@@ -121,12 +126,14 @@ export function MiniStat({
   subValue,
   accent = "cyan",
   onClick,
+  className,
 }: {
   label: string;
   value: string | number;
   subValue?: string;
   accent?: "cyan" | "magenta" | "purple";
   onClick?: () => void;
+  className?: string;
 }) {
   const accentColor =
     accent === "cyan"
@@ -141,7 +148,8 @@ export function MiniStat({
     <div 
       className={cn(
         "bg-black/40 border border-white/10 p-3 clip-slant-right transition-all",
-        clickable && "cursor-pointer hover:bg-white/5 hover:border-white/20 hover:scale-[1.02] active:scale-[0.98]"
+        clickable && "cursor-pointer hover:bg-white/5 hover:border-white/20 hover:scale-[1.02] active:scale-[0.98]",
+        className
       )}
       onClick={onClick}
       role={clickable ? "button" : undefined}

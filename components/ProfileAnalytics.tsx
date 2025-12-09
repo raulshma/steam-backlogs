@@ -440,40 +440,54 @@ export function ProfileAnalytics({ games, accountCreated, currentTime, lastRefre
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-2">
-        <h2 className="text-xl font-display font-bold uppercase tracking-[0.15em] text-white">
+      <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
+        <h2 className="text-2xl font-display font-bold uppercase tracking-[0.15em] text-white flex items-center gap-3">
           Profile Analytics
-          <span className="ml-3 text-xs font-mono text-neon-cyan bg-neon-cyan/10 px-2 py-1 rounded normal-case tracking-normal">
-            BETA
+          <span className="relative flex items-center justify-center px-2 py-0.5 rounded text-[10px] font-bold tracking-widest text-neon-cyan overflow-hidden bg-neon-cyan/10 border border-neon-cyan/20">
+             <span className="relative z-10">BETA</span>
+             <div className="absolute inset-0 bg-neon-cyan/20 animate-pulse" />
           </span>
         </h2>
         
         <div className="flex gap-2">
            <button
             onClick={() => setShowCard(true)}
-            className="flex items-center gap-2 px-4 py-2 border border-white/20 bg-black/40 hover:bg-white/10 text-xs font-bold uppercase tracking-wider text-white transition-colors"
+            className="group relative px-4 py-2 overflow-hidden rounded bg-black/40 border border-white/10 hover:border-neon-cyan/50 transition-colors"
           >
-            <CreditCard className="w-4 h-4 text-neon-cyan" />
-            Gaming Card
+            <div className="absolute inset-0 bg-neon-cyan/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+            <div className="relative flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white">
+              <CreditCard className="w-4 h-4 text-neon-cyan group-hover:text-white transition-colors" />
+              <span>Gaming Card</span>
+            </div>
           </button>
         </div>
       </div>
 
       {/* Tabs Navigation */}
-      <div className="flex overflow-x-auto pb-2 gap-2 border-b border-white/10 hide-scrollbar">
+      <div className="flex overflow-x-auto pb-1 gap-2 border-b border-white/5 hide-scrollbar">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id as TabId)}
             className={cn(
-              "flex items-center gap-2 px-4 py-3 text-sm font-bold uppercase tracking-wider transition-all whitespace-nowrap",
+              "relative flex items-center gap-2 px-6 py-3 text-sm font-bold uppercase tracking-wider transition-all rounded-t-lg overflow-hidden",
               activeTab === tab.id
-                ? "text-neon-cyan border-b-2 border-neon-cyan bg-neon-cyan/5"
+                ? "text-white"
                 : "text-white/40 hover:text-white hover:bg-white/5"
             )}
           >
-            <tab.icon className="w-4 h-4" />
-            {tab.label}
+            {activeTab === tab.id && (
+                <motion.div 
+                    layoutId="activeTab"
+                    className="absolute inset-0 bg-white/5 border-b-2 border-neon-cyan"
+                    initial={false}
+                    transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                />
+            )}
+             <span className="relative z-10 flex items-center gap-2">
+              <tab.icon className={cn("w-4 h-4", activeTab === tab.id && "text-neon-cyan")} />
+              {tab.label}
+            </span>
           </button>
         ))}
       </div>
